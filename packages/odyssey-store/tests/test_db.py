@@ -96,3 +96,40 @@ def test_a_database_that_predates_a_column_gains_it(tmp_path):
     # Applying it twice is the normal case: every connection runs it.
     connect(f"sqlite:///{path}").close()
     conn.close()
+
+
+def test_a_new_journeys_column_forces_journey_shards_to_be_reindexed(tmp_path):
+    """Rows indexed before a column existed hold NULL in it forever unless the
+    indexer folds their shards again -- the manifest says "unchanged", so it
+    must forget them. Other kinds of file keep their manifest rows."""
+    import sqlite3
+
+    path = tmp_path / "old.sqlite3"
+    connect(f"sqlite:///{path}").close()
+    raw = sqlite3.connect(path)
+    raw.execute("ALTER TABLE journeys DROP COLUMN num_signals")
+    raw.execute(
+        "INSERT INTO indexed_files (path, kind, mtime_ns, size_bytes, indexed_at) "
+        "VALUES ('/a.jsonl', 'journey', 1, 1, 'now'), ('/m.jsonl', 'metrics', 1, 1, 'now')"
+    )
+    raw.commit()
+    raw.close()
+
+    conn = connect(f"sqlite:///{path}")
+    kinds = [r[0] for r in conn.execute("SELECT kind FROM indexed_files")]
+    assert kinds == ["metrics"]
+    conn.close()
+
+
+def test_read_keys_table_exists(tmp_path):
+    conn = connect(f"sqlite:///{tmp_path}/odyssey.sqlite3")
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(read_keys)")}
+    assert {
+        "id",
+        "product_slug",
+        "name",
+        "key_hash",
+        "revoked",
+        "created_at",
+    } <= columns
+    conn.close()

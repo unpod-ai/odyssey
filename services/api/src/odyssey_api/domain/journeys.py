@@ -8,11 +8,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from odyssey.export import fold_shard
 from odyssey.fold import FoldResult
 from odyssey.jsonl import read_events
+from odyssey.primitives import JourneyEvent, JourneyHeader
 
 from odyssey_api.domain.provenance import Provenance, provenance, split_providers
 from odyssey_api.index.manager import IndexHandle
@@ -24,6 +25,12 @@ __all__ = [
     "list_journeys",
     "list_journeys_with_status",
     "list_journeys_with_status_indexed",
+    "JourneyFilter",
+    "SORTS",
+    "query_journeys",
+    "provenance_of_row",
+    "LoadedJourney",
+    "load_journey",
     "get_journey",
 ]
 
@@ -78,6 +85,115 @@ def list_journeys_with_status(
     return out
 
 
+@dataclass(frozen=True)
+class JourneyFilter:
+    """Every filter the journey list, the export and the reports share, so a
+    download always holds exactly the rows the list on screen showed."""
+
+    product: Optional[str] = None
+    date: Optional[str] = None
+    date_from: Optional[str] = None
+    date_to: Optional[str] = None
+    complete: Optional[bool] = None
+    framework: Optional[str] = None
+    provider: Optional[str] = None
+    model: Optional[str] = None
+    data_source: Optional[str] = None
+    has_signals: Optional[bool] = None
+    trainable: Optional[bool] = None
+    has_voice: Optional[bool] = None
+    q: Optional[str] = None
+
+    def where(self) -> Tuple[str, List[Any]]:
+        clauses: List[str] = []
+        params: List[Any] = []
+
+        def eq(column: str, value: Any) -> None:
+            clauses.append(f"{column} = ?")
+            params.append(value)
+
+        if self.product is not None:
+            eq("product_slug", self.product)
+        if self.date:
+            eq("date", self.date)
+        if self.date_from:
+            clauses.append("date >= ?")
+            params.append(self.date_from)
+        if self.date_to:
+            clauses.append("date <= ?")
+            params.append(self.date_to)
+        if self.complete is not None:
+            eq("complete", 1 if self.complete else 0)
+        if self.framework:
+            eq("framework", self.framework)
+        if self.data_source:
+            eq("data_source", self.data_source)
+        # `providers`/`models` hold a comma-joined list; match a whole member.
+        for column, value in (("providers", self.provider), ("models", self.model)):
+            if value:
+                clauses.append(
+                    f"(',' || COALESCE({column}, '') || ',') LIKE ? ESCAPE '\\'"
+                )
+                params.append(f"%,{_like_escape(value)},%")
+        if self.has_signals is not None:
+            clauses.append(
+                "COALESCE(num_signals, 0) > 0"
+                if self.has_signals
+                else "COALESCE(num_signals, 0) = 0"
+            )
+        if self.trainable is not None:
+            clauses.append(
+                "(complete = 1 AND COALESCE(trainable_steps, 0) > 0)"
+                if self.trainable
+                else "NOT (complete = 1 AND COALESCE(trainable_steps, 0) > 0)"
+            )
+        if self.has_voice is not None:
+            eq("COALESCE(has_voice, 0)", 1 if self.has_voice else 0)
+        if self.q:
+            clauses.append("journey_id LIKE ? ESCAPE '\\'")
+            params.append(f"%{_like_escape(self.q)}%")
+        return (" AND ".join(clauses) or "1=1"), params
+
+
+def _like_escape(value: str) -> str:
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+# Sort keys the list accepts, and the column each one orders by. Ties always
+# break on date then id, newest first, so paging is stable.
+SORTS: Dict[str, str] = {
+    "date": "date",
+    "messages": "COALESCE(num_messages, 0)",
+    "tokens": "(COALESCE(input_tokens, 0) + COALESCE(output_tokens, 0))",
+    "trainable": "COALESCE(trainable_steps, 0)",
+    "signals": "COALESCE(num_signals, 0)",
+    "latency": "COALESCE(avg_latency_ms, -1)",
+    "reward": "COALESCE(aggregated_reward, -1e18)",
+}
+
+
+def query_journeys(
+    index: IndexHandle,
+    flt: JourneyFilter,
+    sort: str = "date",
+    order: str = "desc",
+    limit: Optional[int] = None,
+) -> List[Any]:
+    """`journeys` rows matching ``flt``, sorted. Reads the SQLite index (see
+    `odyssey_api.index`) rather than re-folding shards per request."""
+    where, params = flt.where()
+    column = SORTS.get(sort, SORTS["date"])
+    direction = "ASC" if order == "asc" else "DESC"
+    sql = (
+        f"SELECT * FROM journeys WHERE {where} "
+        f"ORDER BY {column} {direction}, date DESC, journey_id DESC"
+    )
+    if limit is not None:
+        sql += " LIMIT ?"
+        params.append(limit)
+    return index.query(sql, tuple(params))
+
+
 def list_journeys_with_status_indexed(
     index: IndexHandle, product_slug: Optional[str], date: Optional[str]
 ) -> List[IndexedJourney]:
@@ -88,35 +204,61 @@ def list_journeys_with_status_indexed(
 
     Schema 2.1's provenance and timing come from the same row, so a listing
     carries them without a second read of anything."""
-    sql = (
-        "SELECT journey_id, date, complete, framework, parent_journey_id, "
-        "providers, avg_latency_ms, avg_ttft_ms FROM journeys WHERE 1=1"
-    )
-    params: list = []
-    if product_slug is not None:
-        sql += " AND product_slug = ?"
-        params.append(product_slug)
-    if date is not None:
-        sql += " AND date = ?"
-        params.append(date)
-    # Newest date first by default -- matches the dashboard's own
-    # date-count chips, which are already sorted descending.
-    sql += " ORDER BY date DESC, journey_id DESC"
+    rows = query_journeys(index, JourneyFilter(product=product_slug, date=date))
     return [
         IndexedJourney(
             journey_id=r["journey_id"],
             date=r["date"],
             complete=bool(r["complete"]),
-            provenance=Provenance(
-                framework=r["framework"],
-                parent_journey_id=r["parent_journey_id"],
-                providers=split_providers(r["providers"]),
-                avg_latency_ms=r["avg_latency_ms"],
-                avg_ttft_ms=r["avg_ttft_ms"],
-            ),
+            provenance=provenance_of_row(r),
         )
-        for r in index.query(sql, tuple(params))
+        for r in rows
     ]
+
+
+def provenance_of_row(r: Any) -> Provenance:
+    return Provenance(
+        framework=r["framework"],
+        parent_journey_id=r["parent_journey_id"],
+        providers=split_providers(r["providers"]),
+        avg_latency_ms=r["avg_latency_ms"],
+        avg_ttft_ms=r["avg_ttft_ms"],
+    )
+
+
+@dataclass(frozen=True)
+class LoadedJourney:
+    """A journey folded from its shard, with what only the shard knows."""
+
+    result: FoldResult
+    marks: Provenance
+    header: JourneyHeader
+    events: List[JourneyEvent]
+    product_slug: Optional[str]
+    date: Optional[str]
+
+
+def load_journey(journeys_dir: Path, journey_id: str) -> LoadedJourney:
+    """One journey, folded, with its header, raw events and the product and
+    date partition it sits in (which is how a product key is checked against
+    it: the directory the collector wrote it to, not anything it claims)."""
+    path = filesystem.find_journey_path(journeys_dir, journey_id)
+    if path is None:
+        raise JourneyNotFoundError(journey_id)
+    read = read_events(path)
+    if not read.events:
+        raise JourneyNotFoundError(journey_id)
+    result = fold_shard(path)
+    rel = path.relative_to(journeys_dir).parts
+    product = rel[0] if len(rel) == 3 else None
+    return LoadedJourney(
+        result=result,
+        marks=provenance(result, read.header),
+        header=read.header,
+        events=list(read.events),
+        product_slug=product,
+        date=path.parent.name,
+    )
 
 
 def get_journey(journeys_dir: Path, journey_id: str) -> Tuple[FoldResult, Provenance]:

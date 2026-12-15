@@ -1,4 +1,4 @@
-import { apiClient } from "@/lib/api";
+import { sessionClient } from "@/lib/session";
 import { DataTable } from "@/components/DataTable";
 import { PageHeader } from "@/components/PageHeader";
 import { Pagination } from "@/components/Pagination";
@@ -16,7 +16,7 @@ export default async function ExportsPage({ searchParams }: PageProps<"/exports"
   let nextCursor: string | null | undefined = null;
   let error: string | null = null;
   try {
-    const page = await apiClient().exports.list({ cursor: cursorParam, limit: PAGE_SIZE });
+    const page = await (await sessionClient()).exports.list({ cursor: cursorParam, limit: PAGE_SIZE });
     exportsList = page.items;
     total = page.total;
     hasMore = page.has_more;

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { apiClient } from "@/lib/api";
+import { sessionClient } from "@/lib/session";
 import { collectAll } from "@/lib/pagination";
 import { DataTable } from "@/components/DataTable";
 import { PageHeader } from "@/components/PageHeader";
@@ -23,7 +23,7 @@ export default async function ProductDetailPage({
   const projectFilter = typeof project === "string" ? project : "";
   const jCursor = typeof jcursor === "string" ? jcursor : undefined;
   const mCursor = typeof mcursor === "string" ? mcursor : undefined;
-  const client = apiClient();
+  const client = await sessionClient();
 
   let products: ProductOut[] = [];
   let journeyCount = 0;

@@ -2,18 +2,31 @@
 // services/api/openapi.json. Do not edit by hand — see codegen.ts.
 
 import type { Transport } from "../client.js";
-import type { CountsOut, JourneyDetailOut, JourneyPageOut } from "../types.generated.js";
+import type { CountsOut, FacetsOut, JourneyDetailOut, JourneyEventsOut, JourneyPageOut, JourneyPreviewOut } from "../types.generated.js";
 
-/** Generated from `/journeys`, `/journeys/counts`, `/journeys/{journey_id}`. */
+/** Generated from `/journeys`, `/journeys/counts`, `/journeys/facets`, `/journeys/{journey_id}`, `/journeys/{journey_id}/events`, `/journeys/{journey_id}/preview`. */
 export class JourneysResource {
   constructor(private readonly transport: Transport) {}
 
-  async list(options: { product?: string; date?: string; cursor?: string; limit?: number } = {}): Promise<JourneyPageOut> {
+  async list(options: { sort?: string; order?: string; cursor?: string; limit?: number; product?: string; date?: string; date_from?: string; date_to?: string; complete?: boolean; framework?: string; provider?: string; model?: string; data_source?: string; has_signals?: boolean; trainable?: boolean; has_voice?: boolean; q?: string } = {}): Promise<JourneyPageOut> {
     const params = new URLSearchParams();
-    if (options.product != null) params.set("product", String(options.product));
-    if (options.date != null) params.set("date", String(options.date));
+    if (options.sort != null) params.set("sort", String(options.sort));
+    if (options.order != null) params.set("order", String(options.order));
     if (options.cursor != null) params.set("cursor", String(options.cursor));
     if (options.limit != null) params.set("limit", String(options.limit));
+    if (options.product != null) params.set("product", String(options.product));
+    if (options.date != null) params.set("date", String(options.date));
+    if (options.date_from != null) params.set("date_from", String(options.date_from));
+    if (options.date_to != null) params.set("date_to", String(options.date_to));
+    if (options.complete != null) params.set("complete", String(options.complete));
+    if (options.framework != null) params.set("framework", String(options.framework));
+    if (options.provider != null) params.set("provider", String(options.provider));
+    if (options.model != null) params.set("model", String(options.model));
+    if (options.data_source != null) params.set("data_source", String(options.data_source));
+    if (options.has_signals != null) params.set("has_signals", String(options.has_signals));
+    if (options.trainable != null) params.set("trainable", String(options.trainable));
+    if (options.has_voice != null) params.set("has_voice", String(options.has_voice));
+    if (options.q != null) params.set("q", String(options.q));
     const query = params.toString() ? `?${params.toString()}` : "";
     return this.transport.get<JourneyPageOut>(`/journeys${query}`);
   }
@@ -22,7 +35,22 @@ export class JourneysResource {
     return this.transport.get<CountsOut>("/journeys/counts");
   }
 
+  async facets(): Promise<FacetsOut> {
+    return this.transport.get<FacetsOut>("/journeys/facets");
+  }
+
   async get(journey_id: string): Promise<JourneyDetailOut> {
     return this.transport.get<JourneyDetailOut>(`/journeys/${journey_id}`);
+  }
+
+  async events(journey_id: string): Promise<JourneyEventsOut> {
+    return this.transport.get<JourneyEventsOut>(`/journeys/${journey_id}/events`);
+  }
+
+  async preview(journey_id: string, options: { format?: string } = {}): Promise<JourneyPreviewOut> {
+    const params = new URLSearchParams();
+    if (options.format != null) params.set("format", String(options.format));
+    const query = params.toString() ? `?${params.toString()}` : "";
+    return this.transport.get<JourneyPreviewOut>(`/journeys/${journey_id}/preview${query}`);
   }
 }

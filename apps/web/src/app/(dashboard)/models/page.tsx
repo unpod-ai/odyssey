@@ -1,4 +1,4 @@
-import { apiClient } from "@/lib/api";
+import { sessionClient } from "@/lib/session";
 import { DataTable } from "@/components/DataTable";
 import { PageHeader } from "@/components/PageHeader";
 import type { ModelOut } from "@odyssey/sdk";
@@ -7,7 +7,7 @@ export default async function ModelsPage() {
   let models: ModelOut[] = [];
   let error: string | null = null;
   try {
-    models = await apiClient().models.list();
+    models = await (await sessionClient()).models.list();
   } catch (err) {
     error = (err as Error).message;
   }

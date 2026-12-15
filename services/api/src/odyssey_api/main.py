@@ -8,8 +8,9 @@ from __future__ import annotations
 
 from fastapi import Depends, FastAPI
 
-from odyssey_api.deps import require_api_key
+from odyssey_api.deps import require_admin, require_api_key
 from odyssey_api.routers import (
+    auth,
     datasets,
     exports,
     health,
@@ -17,6 +18,7 @@ from odyssey_api.routers import (
     metrics,
     models,
     products,
+    reports,
     runs,
 )
 
@@ -29,13 +31,18 @@ def create_app() -> FastAPI:
         version="0.1.0",
     )
     app.include_router(health.router)
+    # Journeys, products, reports and metrics scope every query to the
+    # caller's product themselves (see `deps.Principal.scope`). The registries
+    # and export files carry no product tag, so they are admin-only.
+    app.include_router(auth.router, dependencies=[Depends(require_api_key)])
     app.include_router(journeys.router, dependencies=[Depends(require_api_key)])
-    app.include_router(datasets.router, dependencies=[Depends(require_api_key)])
-    app.include_router(models.router, dependencies=[Depends(require_api_key)])
+    app.include_router(reports.router, dependencies=[Depends(require_api_key)])
     app.include_router(products.router, dependencies=[Depends(require_api_key)])
-    app.include_router(runs.router, dependencies=[Depends(require_api_key)])
-    app.include_router(exports.router, dependencies=[Depends(require_api_key)])
     app.include_router(metrics.router, dependencies=[Depends(require_api_key)])
+    app.include_router(datasets.router, dependencies=[Depends(require_admin)])
+    app.include_router(models.router, dependencies=[Depends(require_admin)])
+    app.include_router(runs.router, dependencies=[Depends(require_admin)])
+    app.include_router(exports.router, dependencies=[Depends(require_admin)])
     return app
 
 

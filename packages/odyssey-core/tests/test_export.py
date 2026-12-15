@@ -726,7 +726,9 @@ def test_voice_provenance_enriches_from_the_linked_llm_journey(tmp_path):
         journey_id=JID,
         include_voice_provenance=True,
     )
-    assert result.count == 1  # the `.llm` sub-journey is enrichment, not its own artifact
+    assert (
+        result.count == 1
+    )  # the `.llm` sub-journey is enrichment, not its own artifact
     doc = json.loads((tmp_path / "exports" / f"{JID}.json").read_text())
     llm = doc[DIAGNOSTICS_KEY]["voice_provenance"]["llm"]
 
@@ -773,7 +775,9 @@ def test_export_dir_enriches_from_a_sibling_llm_shard(tmp_path):
                 seq=0,
                 event_id="l0",
                 kind="message",
-                message=Message(role="assistant", content="Booked.", usage={"total_tokens": 50}),
+                message=Message(
+                    role="assistant", content="Booked.", usage={"total_tokens": 50}
+                ),
                 model_id="openai/gpt-4.1-mini",
             ),
             JourneyEvent(
@@ -830,7 +834,13 @@ def test_the_cli_omits_voice_provenance_without_the_flag(tmp_path):
     sp.close()
 
     rc = main(
-        ["--spool", str(tmp_path / "spool"), "export", "--out", str(tmp_path / "exports")]
+        [
+            "--spool",
+            str(tmp_path / "spool"),
+            "export",
+            "--out",
+            str(tmp_path / "exports"),
+        ]
     )
     assert rc == 0
     doc = json.loads((tmp_path / "exports" / f"{JID}.json").read_text())

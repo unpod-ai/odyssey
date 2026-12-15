@@ -1,6 +1,24 @@
 {
   "components": {
     "schemas": {
+      "CountByKeyOut": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "count"
+        ],
+        "title": "CountByKeyOut",
+        "type": "object"
+      },
       "CountsOut": {
         "properties": {
           "by_date": {
@@ -225,6 +243,61 @@
         "title": "ExportPageOut",
         "type": "object"
       },
+      "FacetsOut": {
+        "description": "The values each list filter can take, with how many journeys have it --\nwhat a filter dropdown offers, over the journeys the caller may see.",
+        "properties": {
+          "data_source": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/CountByKeyOut"
+            },
+            "title": "Data Source",
+            "type": "array"
+          },
+          "date": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/CountByKeyOut"
+            },
+            "title": "Date",
+            "type": "array"
+          },
+          "framework": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/CountByKeyOut"
+            },
+            "title": "Framework",
+            "type": "array"
+          },
+          "model": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/CountByKeyOut"
+            },
+            "title": "Model",
+            "type": "array"
+          },
+          "product": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/CountByKeyOut"
+            },
+            "title": "Product",
+            "type": "array"
+          },
+          "provider": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/CountByKeyOut"
+            },
+            "title": "Provider",
+            "type": "array"
+          }
+        },
+        "title": "FacetsOut",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -257,6 +330,33 @@
             "title": "Complete",
             "type": "boolean"
           },
+          "data_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data Source"
+          },
+          "date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date"
+          },
+          "duplicates_dropped": {
+            "default": 0,
+            "title": "Duplicates Dropped",
+            "type": "integer"
+          },
           "incomplete_reason": {
             "anyOf": [
               {
@@ -272,8 +372,55 @@
             "title": "Journey Id",
             "type": "string"
           },
+          "journey_metadata": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Journey Metadata"
+          },
+          "messages": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/MessageOut"
+            },
+            "title": "Messages",
+            "type": "array"
+          },
           "metrics": {
             "$ref": "#/components/schemas/JourneyMetricsOut"
+          },
+          "missing_seqs": {
+            "default": [],
+            "items": {
+              "type": "integer"
+            },
+            "title": "Missing Seqs",
+            "type": "array"
+          },
+          "models": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Models",
+            "type": "array"
+          },
+          "product_slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Slug"
           },
           "provenance": {
             "$ref": "#/components/schemas/JourneyProvenanceOut",
@@ -281,11 +428,81 @@
               "providers": []
             }
           },
+          "rejected_after_terminal": {
+            "default": 0,
+            "title": "Rejected After Terminal",
+            "type": "integer"
+          },
+          "reward": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RewardOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "signals": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SignalOut"
+            },
+            "title": "Signals",
+            "type": "array"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
           "steps": {
             "items": {
               "$ref": "#/components/schemas/StepOut"
             },
             "title": "Steps",
+            "type": "array"
+          },
+          "tokens": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TokensOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "trainability": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TrainabilityOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "voice_events": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/VoiceEventOut"
+            },
+            "title": "Voice Events",
+            "type": "array"
+          },
+          "writers": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Writers",
             "type": "array"
           }
         },
@@ -296,6 +513,97 @@
           "steps"
         ],
         "title": "JourneyDetailOut",
+        "type": "object"
+      },
+      "JourneyEventOut": {
+        "description": "One `JourneyEvent` as written on disk, payload left as JSON.",
+        "properties": {
+          "event_id": {
+            "title": "Event Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "metadata": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Metadata"
+          },
+          "model_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Id"
+          },
+          "payload": {
+            "additionalProperties": true,
+            "default": {},
+            "title": "Payload",
+            "type": "object"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          },
+          "ts": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ts"
+          }
+        },
+        "required": [
+          "seq",
+          "kind",
+          "event_id"
+        ],
+        "title": "JourneyEventOut",
+        "type": "object"
+      },
+      "JourneyEventsOut": {
+        "properties": {
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/JourneyEventOut"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "header": {
+            "additionalProperties": true,
+            "default": {},
+            "title": "Header",
+            "type": "object"
+          },
+          "journey_id": {
+            "title": "Journey Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "journey_id",
+          "events"
+        ],
+        "title": "JourneyEventsOut",
         "type": "object"
       },
       "JourneyMetricsOut": {
@@ -396,6 +704,55 @@
         "title": "JourneyPageOut",
         "type": "object"
       },
+      "JourneyPreviewOut": {
+        "description": "The rows this one journey would add to a training file.",
+        "properties": {
+          "blocked_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocked Reason"
+          },
+          "exportable": {
+            "title": "Exportable",
+            "type": "boolean"
+          },
+          "format": {
+            "enum": [
+              "sft",
+              "dpo",
+              "trajectory"
+            ],
+            "title": "Format",
+            "type": "string"
+          },
+          "journey_id": {
+            "title": "Journey Id",
+            "type": "string"
+          },
+          "rows": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "journey_id",
+          "format",
+          "exportable",
+          "rows"
+        ],
+        "title": "JourneyPreviewOut",
+        "type": "object"
+      },
       "JourneyProvenanceOut": {
         "description": "Schema 2.1: what recorded a journey, what served it, how long it took.\n\nAverages rather than totals \u2014 a journey's turns are a conversation, and the\nnumber a deployment tunes against is what one reply costs.",
         "properties": {
@@ -457,23 +814,190 @@
       },
       "JourneySummaryOut": {
         "properties": {
+          "aggregated_reward": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aggregated Reward"
+          },
           "complete": {
             "title": "Complete",
             "type": "boolean"
+          },
+          "data_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data Source"
           },
           "date": {
             "title": "Date",
             "type": "string"
           },
+          "dpo_pairs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dpo Pairs"
+          },
+          "has_voice": {
+            "default": false,
+            "title": "Has Voice",
+            "type": "boolean"
+          },
+          "incomplete_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Incomplete Reason"
+          },
+          "input_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Input Tokens"
+          },
           "journey_id": {
             "title": "Journey Id",
             "type": "string"
+          },
+          "models": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Models",
+            "type": "array"
+          },
+          "not_trainable_steps": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Not Trainable Steps"
+          },
+          "num_messages": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Num Messages"
+          },
+          "num_signals": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Num Signals"
+          },
+          "output_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Tokens"
+          },
+          "product_slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Slug"
+          },
+          "project": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project"
           },
           "provenance": {
             "$ref": "#/components/schemas/JourneyProvenanceOut",
             "default": {
               "providers": []
             }
+          },
+          "superseded_steps": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Superseded Steps"
+          },
+          "trainable_output_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trainable Output Tokens"
+          },
+          "trainable_steps": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trainable Steps"
           }
         },
         "required": [
@@ -482,6 +1006,251 @@
           "complete"
         ],
         "title": "JourneySummaryOut",
+        "type": "object"
+      },
+      "MessageOut": {
+        "description": "One turn of the conversation, exactly once.\n\n``trainable_reason`` names the rule that set ``trainable_status``:\n``assistant_default``, ``thumbs_up``, ``thumbs_down``, ``superseded``,\n``interrupted``, ``summarization_boundary`` or ``context_role`` (system,\nuser and tool turns are context, not targets).",
+        "properties": {
+          "content": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content"
+          },
+          "finish_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finish Reason"
+          },
+          "index": {
+            "title": "Index",
+            "type": "integer"
+          },
+          "latency_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency Ms"
+          },
+          "metadata": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Metadata"
+          },
+          "model_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Id"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider"
+          },
+          "reasoning": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reasoning"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "seq": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seq"
+          },
+          "tool_calls": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ToolCallOut"
+            },
+            "title": "Tool Calls",
+            "type": "array"
+          },
+          "tool_result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ToolResultOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "trainable_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trainable Reason"
+          },
+          "trainable_status": {
+            "title": "Trainable Status",
+            "type": "string"
+          },
+          "ttft_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ttft Ms"
+          },
+          "usage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TokenUsageOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "index",
+          "role",
+          "trainable_status"
+        ],
+        "title": "MessageOut",
+        "type": "object"
+      },
+      "MetricValueOut": {
+        "description": "A metric's value with its definition, so no screen needs its own copy\nof what a number means.\n\n``state`` keeps a missing measurement apart from a zero: ``no_data``\nmeans there was nothing to measure (``value`` is None, never 0);\n``partial`` means it was measured over only part of the data (tokens\nwhen some turns reported no usage) and ``value`` is a lower bound.",
+        "properties": {
+          "denominator": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Denominator"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "direction": {
+            "enum": [
+              "up",
+              "down",
+              "neutral"
+            ],
+            "title": "Direction",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "numerator": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Numerator"
+          },
+          "state": {
+            "enum": [
+              "complete",
+              "partial",
+              "no_data"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "unit",
+          "direction",
+          "description",
+          "state"
+        ],
+        "title": "MetricValueOut",
         "type": "object"
       },
       "MetricsPageOut": {
@@ -687,6 +1456,22 @@
         "title": "ModelVersionOut",
         "type": "object"
       },
+      "OverviewOut": {
+        "properties": {
+          "metrics": {
+            "items": {
+              "$ref": "#/components/schemas/MetricValueOut"
+            },
+            "title": "Metrics",
+            "type": "array"
+          }
+        },
+        "required": [
+          "metrics"
+        ],
+        "title": "OverviewOut",
+        "type": "object"
+      },
       "ProductCountOut": {
         "properties": {
           "count": {
@@ -764,6 +1549,138 @@
         "title": "ProjectCountOut",
         "type": "object"
       },
+      "RewardComponentOut": {
+        "properties": {
+          "explanation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Explanation"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "scaled_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scaled Value"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          },
+          "weight": {
+            "default": 1.0,
+            "title": "Weight",
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "value"
+        ],
+        "title": "RewardComponentOut",
+        "type": "object"
+      },
+      "RewardOut": {
+        "properties": {
+          "aggregated_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aggregated Value"
+          },
+          "aggregation_method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aggregation Method"
+          },
+          "components": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RewardComponentOut"
+            },
+            "title": "Components",
+            "type": "array"
+          }
+        },
+        "title": "RewardOut",
+        "type": "object"
+      },
+      "SignalOut": {
+        "properties": {
+          "edited_output": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edited Output"
+          },
+          "regen_order": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Regen Order"
+          },
+          "signal": {
+            "title": "Signal",
+            "type": "string"
+          },
+          "target_index": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Index"
+          },
+          "target_seq": {
+            "title": "Target Seq",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "signal",
+          "target_seq"
+        ],
+        "title": "SignalOut",
+        "type": "object"
+      },
       "StepOut": {
         "properties": {
           "index": {
@@ -785,6 +1702,16 @@
             "title": "Message Count",
             "type": "integer"
           },
+          "message_end": {
+            "default": 0,
+            "title": "Message End",
+            "type": "integer"
+          },
+          "message_start": {
+            "default": 0,
+            "title": "Message Start",
+            "type": "integer"
+          },
           "provider": {
             "anyOf": [
               {
@@ -795,6 +1722,17 @@
               }
             ],
             "title": "Provider"
+          },
+          "trainable_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trainable Reason"
           },
           "trainable_status": {
             "title": "Trainable Status",
@@ -818,6 +1756,550 @@
           "message_count"
         ],
         "title": "StepOut",
+        "type": "object"
+      },
+      "TokenDayOut": {
+        "properties": {
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "input_tokens": {
+            "title": "Input Tokens",
+            "type": "integer"
+          },
+          "output_tokens": {
+            "title": "Output Tokens",
+            "type": "integer"
+          },
+          "trainable_output_tokens": {
+            "title": "Trainable Output Tokens",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "date",
+          "input_tokens",
+          "output_tokens",
+          "trainable_output_tokens"
+        ],
+        "title": "TokenDayOut",
+        "type": "object"
+      },
+      "TokenGroupOut": {
+        "properties": {
+          "cache_read_tokens": {
+            "default": 0,
+            "title": "Cache Read Tokens",
+            "type": "integer"
+          },
+          "input_tokens": {
+            "title": "Input Tokens",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "output_tokens": {
+            "title": "Output Tokens",
+            "type": "integer"
+          },
+          "reasoning_tokens": {
+            "default": 0,
+            "title": "Reasoning Tokens",
+            "type": "integer"
+          },
+          "turns": {
+            "default": 0,
+            "title": "Turns",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "input_tokens",
+          "output_tokens"
+        ],
+        "title": "TokenGroupOut",
+        "type": "object"
+      },
+      "TokenReportOut": {
+        "description": "Captured vs trainable tokens. When ``metered_turns`` is below\n``assistant_turns`` every total is a lower bound (``state`` = partial).",
+        "properties": {
+          "assistant_turns": {
+            "title": "Assistant Turns",
+            "type": "integer"
+          },
+          "by_date": {
+            "items": {
+              "$ref": "#/components/schemas/TokenDayOut"
+            },
+            "title": "By Date",
+            "type": "array"
+          },
+          "by_model": {
+            "items": {
+              "$ref": "#/components/schemas/TokenGroupOut"
+            },
+            "title": "By Model",
+            "type": "array"
+          },
+          "by_product": {
+            "items": {
+              "$ref": "#/components/schemas/TokenGroupOut"
+            },
+            "title": "By Product",
+            "type": "array"
+          },
+          "cache_read_tokens": {
+            "title": "Cache Read Tokens",
+            "type": "integer"
+          },
+          "exportable_output_tokens": {
+            "title": "Exportable Output Tokens",
+            "type": "integer"
+          },
+          "input_tokens": {
+            "title": "Input Tokens",
+            "type": "integer"
+          },
+          "metered_turns": {
+            "title": "Metered Turns",
+            "type": "integer"
+          },
+          "output_tokens": {
+            "title": "Output Tokens",
+            "type": "integer"
+          },
+          "reasoning_tokens": {
+            "title": "Reasoning Tokens",
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "complete",
+              "partial",
+              "no_data"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "trainable_output_tokens": {
+            "title": "Trainable Output Tokens",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "state",
+          "input_tokens",
+          "output_tokens",
+          "cache_read_tokens",
+          "reasoning_tokens",
+          "trainable_output_tokens",
+          "exportable_output_tokens",
+          "metered_turns",
+          "assistant_turns",
+          "by_date",
+          "by_model",
+          "by_product"
+        ],
+        "title": "TokenReportOut",
+        "type": "object"
+      },
+      "TokenUsageOut": {
+        "description": "One turn's usage, with each provider's key names mapped onto four.",
+        "properties": {
+          "cache_read_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cache Read Tokens"
+          },
+          "input_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Input Tokens"
+          },
+          "output_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Tokens"
+          },
+          "reasoning_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reasoning Tokens"
+          }
+        },
+        "title": "TokenUsageOut",
+        "type": "object"
+      },
+      "TokensOut": {
+        "description": "Token totals over a journey's assistant turns.\n\n``metered_turns`` of ``assistant_turns`` reported usage at all; when it is\nlower, every total here is a lower bound, not the real figure.",
+        "properties": {
+          "assistant_turns": {
+            "default": 0,
+            "title": "Assistant Turns",
+            "type": "integer"
+          },
+          "cache_read_tokens": {
+            "default": 0,
+            "title": "Cache Read Tokens",
+            "type": "integer"
+          },
+          "input_tokens": {
+            "default": 0,
+            "title": "Input Tokens",
+            "type": "integer"
+          },
+          "metered_turns": {
+            "default": 0,
+            "title": "Metered Turns",
+            "type": "integer"
+          },
+          "output_tokens": {
+            "default": 0,
+            "title": "Output Tokens",
+            "type": "integer"
+          },
+          "reasoning_tokens": {
+            "default": 0,
+            "title": "Reasoning Tokens",
+            "type": "integer"
+          },
+          "trainable_output_tokens": {
+            "default": 0,
+            "title": "Trainable Output Tokens",
+            "type": "integer"
+          }
+        },
+        "title": "TokensOut",
+        "type": "object"
+      },
+      "ToolCallOut": {
+        "properties": {
+          "arguments": {
+            "additionalProperties": true,
+            "default": {},
+            "title": "Arguments",
+            "type": "object"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "ToolCallOut",
+        "type": "object"
+      },
+      "ToolResultOut": {
+        "properties": {
+          "arguments": {
+            "additionalProperties": true,
+            "default": {},
+            "title": "Arguments",
+            "type": "object"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "response": {
+            "title": "Response"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "ToolResultOut",
+        "type": "object"
+      },
+      "TrainabilityDayOut": {
+        "properties": {
+          "complete": {
+            "title": "Complete",
+            "type": "integer"
+          },
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "exportable_steps": {
+            "title": "Exportable Steps",
+            "type": "integer"
+          },
+          "journeys": {
+            "title": "Journeys",
+            "type": "integer"
+          },
+          "steps": {
+            "title": "Steps",
+            "type": "integer"
+          },
+          "trainable_steps": {
+            "title": "Trainable Steps",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "date",
+          "journeys",
+          "complete",
+          "steps",
+          "trainable_steps",
+          "exportable_steps"
+        ],
+        "title": "TrainabilityDayOut",
+        "type": "object"
+      },
+      "TrainabilityGroupOut": {
+        "properties": {
+          "exportable_steps": {
+            "title": "Exportable Steps",
+            "type": "integer"
+          },
+          "journeys": {
+            "title": "Journeys",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "steps": {
+            "title": "Steps",
+            "type": "integer"
+          },
+          "trainable_steps": {
+            "title": "Trainable Steps",
+            "type": "integer"
+          },
+          "yield_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Yield Rate"
+          }
+        },
+        "required": [
+          "key",
+          "journeys",
+          "steps",
+          "trainable_steps",
+          "exportable_steps"
+        ],
+        "title": "TrainabilityGroupOut",
+        "type": "object"
+      },
+      "TrainabilityOut": {
+        "description": "Whether, and how much of, a journey reaches a training file.\n\n``exportable`` is the journey-level gate (complete: no gap, a terminal\nevent, one writer); a trainable turn in a journey that fails it is still\nnever exported, and ``blocked_reason`` says why.",
+        "properties": {
+          "blocked_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocked Reason"
+          },
+          "dpo_pairs": {
+            "default": 0,
+            "title": "Dpo Pairs",
+            "type": "integer"
+          },
+          "exportable": {
+            "title": "Exportable",
+            "type": "boolean"
+          },
+          "not_trainable_steps": {
+            "default": 0,
+            "title": "Not Trainable Steps",
+            "type": "integer"
+          },
+          "sft_examples": {
+            "default": 0,
+            "title": "Sft Examples",
+            "type": "integer"
+          },
+          "step_reasons": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "default": {},
+            "title": "Step Reasons",
+            "type": "object"
+          },
+          "superseded_steps": {
+            "default": 0,
+            "title": "Superseded Steps",
+            "type": "integer"
+          },
+          "trainable_steps": {
+            "default": 0,
+            "title": "Trainable Steps",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "exportable"
+        ],
+        "title": "TrainabilityOut",
+        "type": "object"
+      },
+      "TrainabilityReportOut": {
+        "description": "Where captured turns go, and where they are lost on the way to a file.\n\nThe funnel is journeys captured -> complete -> with a trainable turn, and\nsteps captured -> trainable -> exportable (trainable *and* in a complete\njourney). ``step_reasons`` counts every step by the rule that labelled\nits last turn; ``incomplete`` counts incomplete journeys by cause.",
+        "properties": {
+          "by_date": {
+            "items": {
+              "$ref": "#/components/schemas/TrainabilityDayOut"
+            },
+            "title": "By Date",
+            "type": "array"
+          },
+          "by_framework": {
+            "items": {
+              "$ref": "#/components/schemas/TrainabilityGroupOut"
+            },
+            "title": "By Framework",
+            "type": "array"
+          },
+          "by_product": {
+            "items": {
+              "$ref": "#/components/schemas/TrainabilityGroupOut"
+            },
+            "title": "By Product",
+            "type": "array"
+          },
+          "complete_journeys": {
+            "title": "Complete Journeys",
+            "type": "integer"
+          },
+          "dpo_pairs": {
+            "title": "Dpo Pairs",
+            "type": "integer"
+          },
+          "exportable_steps": {
+            "title": "Exportable Steps",
+            "type": "integer"
+          },
+          "incomplete": {
+            "items": {
+              "$ref": "#/components/schemas/CountByKeyOut"
+            },
+            "title": "Incomplete",
+            "type": "array"
+          },
+          "journeys": {
+            "title": "Journeys",
+            "type": "integer"
+          },
+          "journeys_with_trainable": {
+            "title": "Journeys With Trainable",
+            "type": "integer"
+          },
+          "not_trainable_steps": {
+            "title": "Not Trainable Steps",
+            "type": "integer"
+          },
+          "step_reasons": {
+            "items": {
+              "$ref": "#/components/schemas/CountByKeyOut"
+            },
+            "title": "Step Reasons",
+            "type": "array"
+          },
+          "steps": {
+            "title": "Steps",
+            "type": "integer"
+          },
+          "superseded_steps": {
+            "title": "Superseded Steps",
+            "type": "integer"
+          },
+          "trainable_steps": {
+            "title": "Trainable Steps",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "journeys",
+          "complete_journeys",
+          "journeys_with_trainable",
+          "steps",
+          "trainable_steps",
+          "exportable_steps",
+          "superseded_steps",
+          "not_trainable_steps",
+          "dpo_pairs",
+          "step_reasons",
+          "incomplete",
+          "by_date",
+          "by_framework",
+          "by_product"
+        ],
+        "title": "TrainabilityReportOut",
         "type": "object"
       },
       "ValidationError": {
@@ -859,6 +2341,105 @@
         ],
         "title": "ValidationError",
         "type": "object"
+      },
+      "VoiceEventOut": {
+        "properties": {
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "latency_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency Ms"
+          },
+          "metadata": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Metadata"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "voice_kind": {
+            "title": "Voice Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "voice_kind"
+        ],
+        "title": "VoiceEventOut",
+        "type": "object"
+      },
+      "WhoAmIOut": {
+        "description": "Who the presented key is. ``open`` means the API has no admin key and\nno read keys configured, so every caller is admitted -- a dev setup, and\nthe UI says so.",
+        "properties": {
+          "mode": {
+            "enum": [
+              "open",
+              "admin",
+              "product"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "product_slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Slug"
+          }
+        },
+        "required": [
+          "mode"
+        ],
+        "title": "WhoAmIOut",
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -875,6 +2456,33 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/auth/whoami": {
+      "get": {
+        "description": "Who the presented key is -- what the web UI checks a key against at\nlogin, and how it knows to warn that the API is running open.",
+        "operationId": "whoami_auth_whoami_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhoAmIOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Whoami",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/datasets": {
       "get": {
         "operationId": "list_datasets_datasets_get",
@@ -1046,9 +2654,74 @@
     },
     "/journeys": {
       "get": {
-        "description": "``?product=<slug>``/``?date=<YYYY-MM-DD>`` filter server-side against\nthe SQLite index (see `odyssey_api.index`) rather than the filesystem.\n``?cursor=``/``?limit=`` paginate the (already-filtered) result.",
+        "description": "Filtered and sorted server-side against the SQLite index (see\n`odyssey_api.index`). ``?cursor=``/``?limit=`` paginate the result; a\nproduct read key only ever sees its own product's journeys.",
         "operationId": "list_journeys_journeys_get",
         "parameters": [
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "date",
+              "enum": [
+                "date",
+                "messages",
+                "tokens",
+                "trainable",
+                "signals",
+                "latency",
+                "reward"
+              ],
+              "title": "Sort",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "default": "desc",
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "title": "Order",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Limit"
+            }
+          },
           {
             "in": "query",
             "name": "product",
@@ -1083,7 +2756,7 @@
           },
           {
             "in": "query",
-            "name": "cursor",
+            "name": "date_from",
             "required": false,
             "schema": {
               "anyOf": [
@@ -1094,23 +2767,167 @@
                   "type": "null"
                 }
               ],
-              "title": "Cursor"
+              "title": "Date From"
             }
           },
           {
             "in": "query",
-            "name": "limit",
+            "name": "date_to",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "type": "integer"
+                  "type": "string"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "title": "Limit"
+              "title": "Date To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "complete",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Complete"
+            }
+          },
+          {
+            "in": "query",
+            "name": "framework",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Framework"
+            }
+          },
+          {
+            "in": "query",
+            "name": "provider",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Provider"
+            }
+          },
+          {
+            "in": "query",
+            "name": "model",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Model"
+            }
+          },
+          {
+            "in": "query",
+            "name": "data_source",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Data Source"
+            }
+          },
+          {
+            "in": "query",
+            "name": "has_signals",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Has Signals"
+            }
+          },
+          {
+            "in": "query",
+            "name": "trainable",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Trainable"
+            }
+          },
+          {
+            "in": "query",
+            "name": "has_voice",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Has Voice"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
             }
           }
         ],
@@ -1174,8 +2991,331 @@
         ]
       }
     },
+    "/journeys/export": {
+      "get": {
+        "description": "Download the journeys a list filter selects.\n\n``csv`` is one summary row per journey. ``jsonl`` is the raw event\nstream, exactly as stored. ``sft``/``dpo``/``trajectory`` run the same\nexporters as the CLI, with the same gate: an incomplete journey adds no\nSFT or DPO rows. The filter, the journey count and the time go in the\n``X-Odyssey-Export-Manifest`` header, so a file can be traced back to the\nview that produced it.",
+        "operationId": "export_journeys_journeys_export_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "default": "csv",
+              "enum": [
+                "csv",
+                "jsonl",
+                "sft",
+                "dpo",
+                "trajectory"
+              ],
+              "title": "Format",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "date",
+              "enum": [
+                "date",
+                "messages",
+                "tokens",
+                "trainable",
+                "signals",
+                "latency",
+                "reward"
+              ],
+              "title": "Sort",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "default": "desc",
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "title": "Order",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "product",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Product"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "complete",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Complete"
+            }
+          },
+          {
+            "in": "query",
+            "name": "framework",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Framework"
+            }
+          },
+          {
+            "in": "query",
+            "name": "provider",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Provider"
+            }
+          },
+          {
+            "in": "query",
+            "name": "model",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Model"
+            }
+          },
+          {
+            "in": "query",
+            "name": "data_source",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Data Source"
+            }
+          },
+          {
+            "in": "query",
+            "name": "has_signals",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Has Signals"
+            }
+          },
+          {
+            "in": "query",
+            "name": "trainable",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Trainable"
+            }
+          },
+          {
+            "in": "query",
+            "name": "has_voice",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Has Voice"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/x-ndjson": {},
+              "text/csv": {}
+            },
+            "description": "A CSV or JSON Lines file."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Export Journeys",
+        "tags": [
+          "journeys"
+        ],
+        "x-odyssey-download": true
+      }
+    },
+    "/journeys/facets": {
+      "get": {
+        "description": "Distinct values of each filterable column, with counts, over every\njourney the caller may see. Registered before `/{journey_id}`.",
+        "operationId": "journey_facets_journeys_facets_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FacetsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Journey Facets",
+        "tags": [
+          "journeys"
+        ]
+      }
+    },
     "/journeys/{journey_id}": {
       "get": {
+        "description": "The whole conversation, once: ``messages`` is flat and each step names\nits range of it (see `domain.journey_view`).",
         "operationId": "get_journey_journeys__journey_id__get",
         "parameters": [
           {
@@ -1216,6 +3356,116 @@
           }
         ],
         "summary": "Get Journey",
+        "tags": [
+          "journeys"
+        ]
+      }
+    },
+    "/journeys/{journey_id}/events": {
+      "get": {
+        "operationId": "get_journey_events_journeys__journey_id__events_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "journey_id",
+            "required": true,
+            "schema": {
+              "title": "Journey Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JourneyEventsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Journey Events",
+        "tags": [
+          "journeys"
+        ]
+      }
+    },
+    "/journeys/{journey_id}/preview": {
+      "get": {
+        "description": "The rows this journey would add to a training file, through the same\nexporters the CLI runs.",
+        "operationId": "get_journey_preview_journeys__journey_id__preview_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "journey_id",
+            "required": true,
+            "schema": {
+              "title": "Journey Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "default": "sft",
+              "enum": [
+                "sft",
+                "dpo",
+                "trajectory"
+              ],
+              "title": "Format",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JourneyPreviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Journey Preview",
         "tags": [
           "journeys"
         ]
@@ -1438,6 +3688,747 @@
         "summary": "List Products",
         "tags": [
           "products"
+        ]
+      }
+    },
+    "/reports/overview": {
+      "get": {
+        "description": "Headline corpus KPIs. Each value carries its own definition from\n`odyssey_schemas.metrics` and a completeness state.",
+        "operationId": "overview_reports_overview_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "product",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Product"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "complete",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Complete"
+            }
+          },
+          {
+            "in": "query",
+            "name": "framework",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Framework"
+            }
+          },
+          {
+            "in": "query",
+            "name": "provider",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Provider"
+            }
+          },
+          {
+            "in": "query",
+            "name": "model",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Model"
+            }
+          },
+          {
+            "in": "query",
+            "name": "data_source",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Data Source"
+            }
+          },
+          {
+            "in": "query",
+            "name": "has_signals",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Has Signals"
+            }
+          },
+          {
+            "in": "query",
+            "name": "trainable",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Trainable"
+            }
+          },
+          {
+            "in": "query",
+            "name": "has_voice",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Has Voice"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OverviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Overview",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/reports/tokens": {
+      "get": {
+        "description": "Captured vs trainable tokens, by day, model and product.",
+        "operationId": "tokens_reports_tokens_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "product",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Product"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "complete",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Complete"
+            }
+          },
+          {
+            "in": "query",
+            "name": "framework",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Framework"
+            }
+          },
+          {
+            "in": "query",
+            "name": "provider",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Provider"
+            }
+          },
+          {
+            "in": "query",
+            "name": "model",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Model"
+            }
+          },
+          {
+            "in": "query",
+            "name": "data_source",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Data Source"
+            }
+          },
+          {
+            "in": "query",
+            "name": "has_signals",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Has Signals"
+            }
+          },
+          {
+            "in": "query",
+            "name": "trainable",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Trainable"
+            }
+          },
+          {
+            "in": "query",
+            "name": "has_voice",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Has Voice"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenReportOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Tokens",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/reports/trainability": {
+      "get": {
+        "description": "Where captured turns go: the funnel to an exportable example, and the\nrule that kept each lost turn out.",
+        "operationId": "trainability_reports_trainability_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "product",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Product"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "complete",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Complete"
+            }
+          },
+          {
+            "in": "query",
+            "name": "framework",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Framework"
+            }
+          },
+          {
+            "in": "query",
+            "name": "provider",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Provider"
+            }
+          },
+          {
+            "in": "query",
+            "name": "model",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Model"
+            }
+          },
+          {
+            "in": "query",
+            "name": "data_source",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Data Source"
+            }
+          },
+          {
+            "in": "query",
+            "name": "has_signals",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Has Signals"
+            }
+          },
+          {
+            "in": "query",
+            "name": "trainable",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Trainable"
+            }
+          },
+          {
+            "in": "query",
+            "name": "has_voice",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Has Voice"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainabilityReportOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Trainability",
+        "tags": [
+          "reports"
         ]
       }
     },

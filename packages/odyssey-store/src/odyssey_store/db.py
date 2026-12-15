@@ -70,8 +70,16 @@ def _add_missing_columns(conn: sqlite3.Connection) -> None:
     has every column from its `CREATE TABLE`, so this does nothing, and an
     older one gains them without being rebuilt.
     """
+    journeys_changed = False
     for table, column, decl in ADDED_COLUMNS:
         existing = {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
         if not existing or column in existing:
             continue
         conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {decl}")
+        journeys_changed = journeys_changed or table == "journeys"
+    if journeys_changed:
+        # A row indexed before the column existed would hold NULL in it for
+        # good: the manifest says its shard is unchanged, so the indexer never
+        # folds it again. Forgetting the journey shards makes the next pass
+        # re-index them. Only journeys -- the metrics tail offsets stay.
+        conn.execute("DELETE FROM indexed_files WHERE kind = 'journey'")

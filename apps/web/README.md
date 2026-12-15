@@ -32,10 +32,36 @@ failed fetch renders an inline error instead of crashing the page.
 |---|---|
 | `ODYSSEY_API_BASE_URL` | `http://127.0.0.1:8000` |
 
+### Sign in
+
+Open the dashboard and sign in with the API's admin key
+(`ODYSSEY_API_AUTH_KEY` on `services/api`) or a product read key
+(`odyssey api read-key create --product <slug> --name <you>`). The key lives
+in an httpOnly cookie and is checked by the API on every request; the web
+server has no key of its own. An API with no keys configured lets everyone
+in and the dashboard says so in a banner.
+
+### Try it on demo data
+
+```bash
+uv run python scripts/seed_demo_journeys.py demo-data/journeys
+ODYSSEY_API_JOURNEYS_DIR=demo-data/journeys \
+ODYSSEY_DB_URI=sqlite:///demo-data/odyssey.sqlite3 \
+ODYSSEY_API_AUTH_KEY=demo-admin uv run odyssey api serve
+# then sign in with demo-admin
+```
+
+### Pages
+
+- **Overview** — KPI tiles from the API's metric registry, the capture → trainable → exportable funnel, and incomplete journeys.
+- **Journeys** — lenses, facet filters, sort, and an Export menu that downloads exactly the filtered view through `/api/export` (which adds the signed-in key server-side).
+- **Journey** — Conversation, Trainability, Training preview, Voice and Raw events tabs.
+- **Reports** — trainability yield and tokens, scoped by product.
+
 ## Tests
 
 ```bash
-pnpm --filter @odyssey/web test    # vitest — src/lib/api's apiClient() wrapper
+pnpm --filter @odyssey/web test    # vitest — apiClient(), URL state, formatters
 pnpm --filter @odyssey/web build   # also type-checks (`tsc`) and prerenders every route
 pnpm --filter @odyssey/web lint    # eslint (flat config, eslint-config-next)
 ```

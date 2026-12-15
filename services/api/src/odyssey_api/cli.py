@@ -132,6 +132,58 @@ def register(app: Any) -> None:
             f"journeys indexed: {j}, metrics indexed: {m}, exports indexed: {e}, reconciled away: {removed}"
         )
 
+    read_key_app = typer.Typer(
+        help="product read keys: a key that reads one product's journeys"
+    )
+
+    @read_key_app.command("create")
+    def read_key_create(
+        product: str = typer.Option(..., "--product", help="product slug"),
+        name: str = typer.Option(
+            ..., "--name", help="who or what holds it, e.g. a reviewer's name"
+        ),
+    ) -> None:
+        """Mint a read key. The key is printed once and stored only as a hash."""
+        from odyssey_api.repositories import read_keys
+        from odyssey_api.settings import get_settings
+
+        created = read_keys.create(get_settings().db_uri, product, name)
+        print(f"read key #{created.key.id} for product {product!r} ({name}):")
+        print(created.plaintext)
+        print("Store it now: it is not shown again.")
+
+    @read_key_app.command("list")
+    def read_key_list(
+        product: Optional[str] = typer.Option(None, "--product"),
+    ) -> None:
+        """List read keys (never the keys themselves)."""
+        from odyssey_api.repositories import read_keys
+        from odyssey_api.settings import get_settings
+
+        keys = read_keys.list_keys(get_settings().db_uri, product)
+        if not keys:
+            print("no read keys")
+            return
+        for k in keys:
+            state = "revoked" if k.revoked else "active"
+            print(
+                f"#{k.id:<4} {k.product_slug:<20} {k.name:<24} {state:<8} {k.created_at}"
+            )
+
+    @read_key_app.command("revoke")
+    def read_key_revoke(
+        key_id: int = typer.Argument(..., help="id from `list`")
+    ) -> None:
+        """Revoke a read key. Takes effect on the next request."""
+        from odyssey_api.repositories import read_keys
+        from odyssey_api.settings import get_settings
+
+        if read_keys.revoke(get_settings().db_uri, key_id):
+            print(f"revoked read key #{key_id}")
+        else:
+            print(f"no active read key #{key_id}")
+            raise typer.Exit(code=1)
+
     @app.callback()
     def _group() -> None:
         """the read API: serve it, regenerate its OpenAPI schema, list routes."""
@@ -140,3 +192,4 @@ def register(app: Any) -> None:
     app.command("openapi")(openapi)
     app.command("routes")(routes)
     app.command("reindex")(reindex)
+    app.add_typer(read_key_app, name="read-key")

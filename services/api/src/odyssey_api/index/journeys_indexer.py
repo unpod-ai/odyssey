@@ -14,6 +14,7 @@ into "fold only what changed since the last pass".
 
 from __future__ import annotations
 
+import json
 import logging
 from datetime import datetime, timezone
 from pathlib import Path
@@ -24,6 +25,7 @@ from odyssey.export import ExportError
 from odyssey.fold import fold
 from odyssey.jsonl import MalformedHeaderError, SchemaVersionError, read_events
 
+from odyssey_api.domain.journey_stats import journey_stats
 from odyssey_api.domain.provenance import join_providers, provenance
 from odyssey_api.index.manifest import get_file_state, upsert_file_state
 from odyssey_api.repositories.filesystem import is_date_dir
@@ -87,61 +89,65 @@ def _index_one_shard(
     # Schema 2.1: who recorded the journey, who served it, how long it took.
     # Indexed here rather than folded again per request -- see `domain.provenance`.
     marks = provenance(fold_result, header)
+    stats = journey_stats(fold_result)
     now = _now()
-    conn.execute(
-        """
-        INSERT INTO journeys (
-            journey_id, product_slug, project, date, complete, incomplete_reason,
-            num_steps, aggregated_reward, num_tool_calls, num_tool_failures,
-            tool_error_rate, framework, parent_journey_id, providers,
-            avg_latency_ms, avg_ttft_ms, source_path, source_mtime_ns, indexed_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        ON CONFLICT(journey_id) DO UPDATE SET
-            product_slug = excluded.product_slug,
-            project = excluded.project,
-            date = excluded.date,
-            complete = excluded.complete,
-            incomplete_reason = excluded.incomplete_reason,
-            num_steps = excluded.num_steps,
-            aggregated_reward = excluded.aggregated_reward,
-            num_tool_calls = excluded.num_tool_calls,
-            num_tool_failures = excluded.num_tool_failures,
-            tool_error_rate = excluded.tool_error_rate,
-            framework = excluded.framework,
-            parent_journey_id = excluded.parent_journey_id,
-            providers = excluded.providers,
-            avg_latency_ms = excluded.avg_latency_ms,
-            avg_ttft_ms = excluded.avg_ttft_ms,
-            source_path = excluded.source_path,
-            source_mtime_ns = excluded.source_mtime_ns,
-            indexed_at = excluded.indexed_at
-        """,
-        (
-            fold_result.journey_id,
-            product_slug,
-            project,
-            date,
-            1 if fold_result.complete else 0,
-            fold_result.incomplete_reason,
-            metrics.steps if metrics else None,
-            metrics.aggregated_reward if metrics else None,
-            metrics.num_tool_calls if metrics else None,
-            metrics.num_tool_failures if metrics else None,
-            metrics.tool_error_rate if metrics else None,
-            marks.framework,
-            marks.parent_journey_id,
-            join_providers(marks.providers),
-            marks.avg_latency_ms,
-            marks.avg_ttft_ms,
-            str(shard),
-            stat.st_mtime_ns,
-            now,
-        ),
-    )
+    row = {
+        "journey_id": fold_result.journey_id,
+        "product_slug": product_slug,
+        "project": project,
+        "date": date,
+        "complete": 1 if fold_result.complete else 0,
+        "incomplete_reason": fold_result.incomplete_reason,
+        "num_steps": metrics.steps if metrics else None,
+        "aggregated_reward": metrics.aggregated_reward if metrics else None,
+        "num_tool_calls": metrics.num_tool_calls if metrics else None,
+        "num_tool_failures": metrics.num_tool_failures if metrics else None,
+        "tool_error_rate": metrics.tool_error_rate if metrics else None,
+        "framework": marks.framework,
+        "parent_journey_id": marks.parent_journey_id,
+        "providers": join_providers(marks.providers),
+        "avg_latency_ms": marks.avg_latency_ms,
+        "avg_ttft_ms": marks.avg_ttft_ms,
+        "data_source": header.data_source,
+        "models": join_providers(stats.models),
+        "num_messages": stats.num_messages,
+        "num_signals": stats.num_signals,
+        "has_voice": 1 if stats.has_voice else 0,
+        "trainable_steps": stats.trainable_steps,
+        "superseded_steps": stats.superseded_steps,
+        "not_trainable_steps": stats.not_trainable_steps,
+        "step_reasons": json.dumps(stats.step_reasons, sort_keys=True),
+        "input_tokens": stats.input_tokens,
+        "output_tokens": stats.output_tokens,
+        "cache_read_tokens": stats.cache_read_tokens,
+        "reasoning_tokens": stats.reasoning_tokens,
+        "trainable_output_tokens": stats.trainable_output_tokens,
+        "metered_turns": stats.metered_turns,
+        "assistant_turns": stats.assistant_turns,
+        "dpo_pairs": stats.dpo_pairs,
+        "tokens_by_model": json.dumps(stats.tokens_by_model, sort_keys=True),
+        "source_path": str(shard),
+        "source_mtime_ns": stat.st_mtime_ns,
+        "indexed_at": now,
+    }
+    _upsert_journey(conn, row)
     upsert_file_state(
         conn, str(shard), "journey", stat.st_mtime_ns, stat.st_size, 0, now
     )
     return True
+
+
+def _upsert_journey(conn: Connection, row: dict) -> None:
+    """Built from one dict, so a column cannot be added to the INSERT and
+    forgotten in the UPDATE, or bound to the wrong placeholder."""
+    names = list(row)
+    updates = ", ".join(f"{n} = excluded.{n}" for n in names if n != "journey_id")
+    conn.execute(
+        f"INSERT INTO journeys ({', '.join(names)}) "
+        f"VALUES ({', '.join('?' for _ in names)}) "
+        f"ON CONFLICT(journey_id) DO UPDATE SET {updates}",
+        tuple(row.values()),
+    )
 
 
 def index_journeys(conn: Connection, journeys_dir: Path) -> int:

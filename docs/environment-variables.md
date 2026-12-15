@@ -108,10 +108,14 @@ below points at storage another member already owns and writes;
 
 Source: `apps/web/src/lib/api/index.ts`.
 
+The dashboard sends no key of its own: each user signs in at `/login` with an
+admin key or a product read key, which is kept in an httpOnly cookie
+(`odyssey_key`) and sent on their requests only. `ODYSSEY_API_AUTH_KEY` in the
+web server's environment is no longer read.
+
 | Variable | Default | What it controls |
 |---|---|---|
 | `ODYSSEY_API_BASE_URL` | `http://127.0.0.1:8000` | The `services/api` instance `apiClient()`/`@odyssey/sdk` points at. Unrelated to `ODYSSEY_API_HOST`/`PORT` above — those configure the server side of the same service, this configures a client pointed at it |
-| `ODYSSEY_API_AUTH_KEY` | unset | The bearer token `apiClient()` sends to `services/api` — must match that service's own `ODYSSEY_API_AUTH_KEY` if it has auth enabled |
 
 ## Referenced in docs, not implemented in this repo
 

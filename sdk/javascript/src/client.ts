@@ -1,11 +1,13 @@
 import { raiseForStatus } from "./errors.js";
 import type { HealthOut } from "./types.generated.js";
+import { AuthResource } from "./resources/auth.js";
 import { DatasetsResource } from "./resources/datasets.js";
 import { ExportsResource } from "./resources/exports.js";
 import { JourneysResource } from "./resources/journeys.js";
 import { MetricsResource } from "./resources/metrics.js";
 import { ModelsResource } from "./resources/models.js";
 import { ProductsResource } from "./resources/products.js";
+import { ReportsResource } from "./resources/reports.js";
 import { RunsResource } from "./resources/runs.js";
 
 export class Transport {
@@ -36,6 +38,8 @@ export class OdysseySDK {
   readonly exports: ExportsResource;
   readonly metrics: MetricsResource;
   readonly products: ProductsResource;
+  readonly reports: ReportsResource;
+  readonly auth: AuthResource;
   private readonly transport: Transport;
 
   constructor(baseUrl: string, apiKey?: string) {
@@ -52,6 +56,8 @@ export class OdysseySDK {
     this.exports = new ExportsResource(this.transport);
     this.metrics = new MetricsResource(this.transport);
     this.products = new ProductsResource(this.transport);
+    this.reports = new ReportsResource(this.transport);
+    this.auth = new AuthResource(this.transport);
   }
 
   async health(): Promise<HealthOut> {

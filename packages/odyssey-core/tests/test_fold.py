@@ -419,3 +419,52 @@ def test_a_gap_is_reported_ahead_of_a_missing_terminal():
     reason = fold(events, data_source="t").incomplete_reason
     assert reason is not None
     assert "missing seq [1]" in reason
+
+
+# --- explain_trainable_status: the status and the reason it was given ---------
+
+
+def test_every_status_comes_with_the_rule_that_set_it():
+    from odyssey.fold import INTERRUPTED_FLAG, explain_trainable_status
+
+    messages = {
+        0: Message(role="system", content="s"),
+        1: Message(role="user", content="u"),
+        2: Message(role="assistant", content="a"),
+        3: Message(role="assistant", content="b"),
+        4: Message(role="assistant", content="c"),
+        5: Message(role="user", content="d"),
+        6: Message(role="assistant", content="e", metadata={INTERRUPTED_FLAG: True}),
+        7: Message(role="assistant", content="f", metadata={SUMMARIZATION_FLAG: True}),
+    }
+    signals = [
+        Signal(signal="regenerated", target_seq=2, regen_order=0),
+        Signal(signal="thumbs_down", target_seq=3),
+        Signal(signal="thumbs_up", target_seq=5),
+    ]
+    explained = explain_trainable_status(messages, signals)
+    assert explained == {
+        0: ("not_trainable", "context_role"),
+        1: ("not_trainable", "context_role"),
+        2: ("superseded", "superseded"),
+        3: ("not_trainable", "thumbs_down"),
+        4: ("trainable", "assistant_default"),
+        5: ("trainable", "thumbs_up"),
+        6: ("not_trainable", "interrupted"),
+        7: ("summarization_boundary", "summarization_boundary"),
+    }
+    # The status half is exactly what the old function returns.
+    assert derive_trainable_status(messages, signals) == {
+        seq: status for seq, (status, _) in explained.items()
+    }
+
+
+def test_fold_reports_each_messages_seq_and_model():
+    events = basic_stream()
+    events[2] = dataclasses.replace(events[2], model_id="gpt-x")
+    result = fold(events, data_source="t")
+    flat = result.journey.steps[-1].messages
+    assert len(result.message_seqs) == len(flat)
+    assert result.message_seqs == sorted(result.message_seqs)
+    assert result.message_model_ids[result.message_seqs.index(2)] == "gpt-x"
+    assert len(result.message_reasons) == len(flat)

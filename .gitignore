@@ -78,3 +78,4 @@ collector-keys.json
 
 # --- workspace members share the root uv.lock, never their own ---
 packages/odyssey-store/uv.lock
+demo-data/

@@ -8,6 +8,20 @@ project has not yet made a versioned release, so entries accumulate under
 
 ### Added
 
+- **Curation dashboard: login, honest KPIs, trainability yield, tokens,
+  filter-to-export.** `apps/web` now has a sign-in page and per-product read
+  keys (`odyssey api read-key create|list|revoke`), so a reviewer sees only
+  their product's conversations. The overview shows KPIs from one metric
+  registry (`odyssey_schemas.metrics`), each marked `partial` when it is a
+  lower bound and `—` when there is no data. The journey list gains lenses
+  (Trainable / Has signals / Incomplete), facet filters, server-side sort and
+  an Export menu (CSV, SFT, DPO, Trajectory, raw JSONL) that downloads exactly
+  the filtered view. A journey opens as a conversation with each turn's
+  trainability and the rule behind it, signals where they landed, a
+  trainability table, a training-row preview and the raw events. `/reports`
+  adds the yield funnel, label reasons, incomplete causes, and tokens by day,
+  model and product. `scripts/seed_demo_journeys.py` writes a demo corpus.
+
 - **Auto-capture covers streamed and async calls on every OpenAI-compatible
   provider.** `instrument="auto"` patched only the sync, non-streamed
   `Completions.create`, so a LiveKit or Pipecat voice agent — every LLM call
@@ -232,6 +246,13 @@ project has not yet made a versioned release, so entries accumulate under
   for the full design.
 
 ### Changed
+
+- **The web dashboard no longer forwards `ODYSSEY_API_AUTH_KEY`.** It sent the
+  server's own key on every request, so anyone who could reach the dashboard
+  read every product. Users now sign in; set the key on `services/api` only.
+- **Adding a journeys column re-indexes journeys.** The index forgets which
+  shards it has read when a new column appears, so existing rows get the new
+  fields instead of keeping NULLs.
 
 - **`odyssey.init(instrument=...)`'s default changed from `()` to `"auto"`** —
   a process that has a provider SDK installed now records that provider's

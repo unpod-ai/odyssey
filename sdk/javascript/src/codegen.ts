@@ -27,6 +27,9 @@ interface JsonSchema {
   properties?: Record<string, JsonSchema>;
   required?: string[];
   title?: string;
+  enum?: unknown[];
+  const?: unknown;
+  additionalProperties?: boolean | JsonSchema;
 }
 
 interface OpenAPIDoc {
@@ -34,7 +37,11 @@ interface OpenAPIDoc {
   components: { schemas: Record<string, JsonSchema> };
 }
 
-type QueryParam = { name: string; type: "string" | "number" };
+type QueryParam = { name: string; type: "string" | "number" | "boolean" };
+
+// Set (via FastAPI's `openapi_extra`) on a route that returns a file rather
+// than a JSON model. Both SDK generators skip it.
+export const DOWNLOAD_EXTENSION = "x-odyssey-download";
 
 type Operation = {
   methodName: string;
@@ -53,12 +60,13 @@ export function loadOpenapi(): OpenAPIDoc {
   return JSON.parse(readFileSync(OPENAPI_PATH, "utf-8"));
 }
 
-const JSON_TO_TS_SCALAR: Record<string, "string" | "number"> = {
+const JSON_TO_TS_SCALAR: Record<string, "string" | "number" | "boolean"> = {
   string: "string",
   integer: "number",
+  boolean: "boolean",
 };
 
-function optionalQueryTsType(schema: JsonSchema): "string" | "number" | null {
+function optionalQueryTsType(schema: JsonSchema): "string" | "number" | "boolean" | null {
   if (schema.type && schema.type in JSON_TO_TS_SCALAR) {
     return JSON_TO_TS_SCALAR[schema.type];
   }
@@ -102,6 +110,11 @@ export function operationsByResource(openapi: OpenAPIDoc): Record<string, Operat
       );
     }
     const op = methods.get;
+    if (op[DOWNLOAD_EXTENSION]) {
+      // A file download (CSV/JSONL), not a JSON resource: no model to
+      // decode it into. Callers fetch it over plain HTTP.
+      continue;
+    }
     const params: string[] = (op.parameters ?? [])
       .filter((p: any) => p.in === "path")
       .map((p: any) => p.name);
@@ -123,9 +136,10 @@ export function operationsByResource(openapi: OpenAPIDoc): Record<string, Operat
     const { model, isList } = modelRef(schema);
     const resource = segments[0];
     let methodName: string;
-    if (params.length) {
+    if (params.length && segments[segments.length - 1].startsWith("{")) {
       methodName = "get";
     } else if (segments.length > 1) {
+      // also `/journeys/{journey_id}/events` -> `events(journey_id)`
       // e.g. `/journeys/counts` -> `counts()`, distinct from the
       // resource-root `/journeys` -> `list()` on the same class.
       methodName = segments[segments.length - 1];
@@ -206,6 +220,12 @@ export function renderResource(resource: string, ops: Operation[]): string {
 }
 
 function tsPrimitive(schema: JsonSchema): string {
+  if (schema.enum) {
+    return schema.enum.map((v) => JSON.stringify(v)).join(" | ");
+  }
+  if (schema.const !== undefined) {
+    return JSON.stringify(schema.const);
+  }
   if (schema.anyOf) {
     return schema.anyOf.map(tsPrimitive).join(" | ");
   }
@@ -225,6 +245,17 @@ function tsPrimitive(schema: JsonSchema): string {
       return "boolean";
     case "null":
       return "null";
+    case "object":
+      // `Dict[str, X]` -- a map, typed when its values have a schema.
+      return typeof schema.additionalProperties === "object"
+        ? `Record<string, ${tsPrimitive(schema.additionalProperties)}>`
+        : "Record<string, unknown>";
+    case undefined:
+      // `Any`: pydantic emits an empty schema.
+      if (!schema.$ref && Object.keys(schema).filter((k) => k !== "title").length === 0) {
+        return "unknown";
+      }
+      throw new UnsupportedOperationError(`unsupported schema: ${JSON.stringify(schema)}`);
     default:
       throw new UnsupportedOperationError(`unsupported schema: ${JSON.stringify(schema)}`);
   }

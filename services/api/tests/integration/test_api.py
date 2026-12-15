@@ -72,6 +72,12 @@ _NO_PROVENANCE = {
 }
 
 
+def _core(item: dict) -> dict:
+    """The fields a listing has always carried; the curation columns added
+    since are checked by their own tests (`test_curation.py`)."""
+    return {k: item[k] for k in ("journey_id", "date", "complete", "provenance")}
+
+
 def test_journeys_list_and_detail(tmp_path):
     journeys_dir = tmp_path / "journeys"
     date_dir = journeys_dir / "2026-08-28"
@@ -102,7 +108,7 @@ def test_journeys_list_and_detail(tmp_path):
     listed = client.get("/journeys")
     assert listed.status_code == 200
     listed_body = listed.json()
-    assert listed_body["items"] == [
+    assert [_core(i) for i in listed_body["items"]] == [
         {
             "journey_id": JID,
             "date": "2026-08-28",
@@ -162,7 +168,7 @@ def test_journeys_list_excludes_metrics_directory(tmp_path):
     listed = client.get("/journeys")
     assert listed.status_code == 200
     body = listed.json()["items"]
-    assert body == [
+    assert [_core(i) for i in body] == [
         {
             "journey_id": JID,
             "date": "2026-08-28",

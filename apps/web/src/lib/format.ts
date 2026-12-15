@@ -36,3 +36,38 @@ export function formatMs(ms: number | null | undefined): string {
   }
   return `${(ms / 1000).toFixed(2)} s`;
 }
+
+/** A count, with thousands separators. */
+export function formatNumber(n: number | null | undefined): string {
+  if (n == null || Number.isNaN(n)) return "—";
+  return Math.round(n).toLocaleString("en-US");
+}
+
+/** A large count shortened for a tile: 12.3k, 4.5M. */
+export function formatCompact(n: number | null | undefined): string {
+  if (n == null || Number.isNaN(n)) return "—";
+  const abs = Math.abs(n);
+  if (abs < 1000) return String(Math.round(n));
+  if (abs < 1_000_000) return `${(n / 1000).toFixed(abs < 10_000 ? 1 : 0)}k`;
+  return `${(n / 1_000_000).toFixed(1)}M`;
+}
+
+/** A 0..1 ratio as a percentage. `null` is "no data", never 0%. */
+export function formatPercent(ratio: number | null | undefined, decimals = 0): string {
+  if (ratio == null || Number.isNaN(ratio)) return "—";
+  return `${(ratio * 100).toFixed(decimals)}%`;
+}
+
+/** A registry metric's value in its own unit (see `odyssey_schemas.metrics`). */
+export function formatMetric(unit: string, value: number | null | undefined): string {
+  switch (unit) {
+    case "ratio":
+      return formatPercent(value, 1);
+    case "ms":
+      return formatMs(value);
+    case "tokens":
+      return formatCompact(value);
+    default:
+      return formatNumber(value);
+  }
+}

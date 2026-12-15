@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import dataclasses
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional, Tuple
 
 from odyssey.builders.journey import build_journey_from_messages
 from odyssey.primitives import (
@@ -56,6 +56,18 @@ SUMMARIZATION_FLAG = "summarization_boundary"
 # model to stop mid-sentence — a defect that shows up in every future generation.
 INTERRUPTED_FLAG = "interrupted"
 
+# Which rule of `explain_trainable_status` labelled a message. One code per
+# rule, so a curator can be told *why* a turn will or will not be trained on.
+TrainableReason = Literal[
+    "summarization_boundary",
+    "interrupted",
+    "superseded",
+    "thumbs_down",
+    "thumbs_up",
+    "assistant_default",
+    "context_role",
+]
+
 
 @dataclass(frozen=True)
 class FoldResult:
@@ -79,6 +91,13 @@ class FoldResult:
     # Kept separate from `journey.messages`/`Step[]` (item 0'.4): a voice event
     # has no `trainable` notion, so it plays no part in the SFT/DPO export path.
     voice_events: List[VoiceEvent] = field(default_factory=list)
+    # Parallel to the flat message list (the last step's ``messages``): the
+    # event ``seq`` each message came from, the ``model_id`` that event
+    # carried, and the rule that labelled it. ``seq`` is what a ``Signal``
+    # targets, so a reader needs it to put a signal next to its turn.
+    message_seqs: List[int] = field(default_factory=list)
+    message_model_ids: List[Optional[str]] = field(default_factory=list)
+    message_reasons: List[TrainableReason] = field(default_factory=list)
 
     @property
     def trainable(self) -> bool:
@@ -109,11 +128,11 @@ class FoldResult:
         return None
 
 
-def derive_trainable_status(
+def explain_trainable_status(
     messages_by_seq: Dict[int, Message],
     signals: List[Signal],
-) -> Dict[int, TrainableStatus]:
-    """Assign a ``TrainableStatus`` to every message event.
+) -> Dict[int, Tuple[TrainableStatus, TrainableReason]]:
+    """Assign a ``TrainableStatus`` to every message event, with the rule that set it.
 
     Upstream declared this field and never populated it — the four-state machine
     has no prior art to port (design.md Decision 4), so this is the definition.
@@ -133,6 +152,9 @@ def derive_trainable_status(
     Rules 1 and 2 sit above the human signals because they describe what the turn
     *is*, not how good it was. A cut-off utterance is not a valid target even if
     someone approved its content.
+
+    The reason is returned beside the status rather than recomputed elsewhere, so
+    the two can never disagree.
     """
     superseded: set[int] = set()
     thumbs_down: set[int] = set()
@@ -145,27 +167,40 @@ def derive_trainable_status(
         elif sig.signal == "thumbs_up":
             thumbs_up.add(sig.target_seq)
 
-    out: Dict[int, TrainableStatus] = {}
+    out: Dict[int, Tuple[TrainableStatus, TrainableReason]] = {}
     for seq, msg in messages_by_seq.items():
         meta = msg.metadata or {}
         if meta.get(SUMMARIZATION_FLAG):
-            out[seq] = "summarization_boundary"
+            out[seq] = ("summarization_boundary", "summarization_boundary")
         elif meta.get(INTERRUPTED_FLAG) and msg.role == "assistant":
             # Only the agent's own turns matter here: a user being cut off is
             # normal conversation, while a half-generated agent reply is a target
             # that would teach truncation.
-            out[seq] = "not_trainable"
+            out[seq] = ("not_trainable", "interrupted")
         elif seq in superseded:
-            out[seq] = "superseded"
+            out[seq] = ("superseded", "superseded")
         elif seq in thumbs_down:
-            out[seq] = "not_trainable"
+            out[seq] = ("not_trainable", "thumbs_down")
         elif seq in thumbs_up:
-            out[seq] = "trainable"
+            out[seq] = ("trainable", "thumbs_up")
         elif msg.role == "assistant":
-            out[seq] = "trainable"
+            out[seq] = ("trainable", "assistant_default")
         else:
-            out[seq] = "not_trainable"
+            out[seq] = ("not_trainable", "context_role")
     return out
+
+
+def derive_trainable_status(
+    messages_by_seq: Dict[int, Message],
+    signals: List[Signal],
+) -> Dict[int, TrainableStatus]:
+    """The status half of :func:`explain_trainable_status`."""
+    return {
+        seq: status
+        for seq, (status, _) in explain_trainable_status(
+            messages_by_seq, signals
+        ).items()
+    }
 
 
 def fold(
@@ -225,6 +260,7 @@ def fold(
 
     # 4. Partition payloads.
     messages_by_seq: Dict[int, Message] = {}
+    model_by_seq: Dict[int, Optional[str]] = {}
     signals: List[Signal] = []
     reward: Optional[Reward] = None
     termination_reason = None
@@ -240,6 +276,7 @@ def fold(
             writers.append(writer)
         if e.kind == "message" and e.message is not None:
             messages_by_seq[e.seq] = e.message
+            model_by_seq[e.seq] = e.model_id
         elif e.kind == "signal" and e.signal is not None:
             signals.append(e.signal)
         elif e.kind == "reward" and e.reward is not None:
@@ -251,10 +288,11 @@ def fold(
             voice_events.append(e.voice)
 
     # 5. Label, then rebuild the messages in seq order carrying their status.
-    statuses = derive_trainable_status(messages_by_seq, signals)
+    explained = explain_trainable_status(messages_by_seq, signals)
+    ordered_seqs = sorted(messages_by_seq)
     messages: List[Message] = [
-        dataclasses.replace(msg, trainable_status=statuses[seq])
-        for seq, msg in sorted(messages_by_seq.items())
+        dataclasses.replace(messages_by_seq[seq], trainable_status=explained[seq][0])
+        for seq in ordered_seqs
     ]
 
     # 6. Build the Journey. Cumulative steps are computed here and only here.
@@ -301,6 +339,9 @@ def fold(
         terminated=terminal_seq is not None,
         writers=writers,
         voice_events=voice_events,
+        message_seqs=ordered_seqs,
+        message_model_ids=[model_by_seq[seq] for seq in ordered_seqs],
+        message_reasons=[explained[seq][1] for seq in ordered_seqs],
     )
 
 

@@ -1,4 +1,4 @@
-import { apiClient } from "@/lib/api";
+import { sessionClient } from "@/lib/session";
 import { collectAll } from "@/lib/pagination";
 import { PageHeader } from "@/components/PageHeader";
 import { StatCard } from "@/components/Card";
@@ -20,7 +20,7 @@ export default async function MetricsPage({
   let products: ProductOut[] = [];
   let error: string | null = null;
   try {
-    const client = apiClient();
+    const client = await sessionClient();
     // The charts below need every snapshot at once (not one page) --
     // /metrics is paginated server-side, so this walks every page via
     // next_cursor. This is a graphs/analysis view, not a row-by-row

@@ -63,6 +63,8 @@ def test_committed_openapi_is_the_real_narrow_shape():
 def test_render_all_produces_one_module_per_resource():
     rendered = render_all(load_openapi())
     assert set(rendered) == {
+        "auth",
+        "reports",
         "journeys",
         "datasets",
         "models",
@@ -72,6 +74,11 @@ def test_render_all_produces_one_module_per_resource():
         "products",
     }
     assert "class JourneysResource:" in rendered["journeys"]
+    # A sub-resource of one journey gets its own method, not a second `get`.
+    assert "def events(" in rendered["journeys"]
+    assert "def preview(" in rendered["journeys"]
+    # A file download has no model to decode into, so it is not generated.
+    assert "def export(" not in rendered["journeys"]
 
 
 def test_no_drift_against_committed_resources():

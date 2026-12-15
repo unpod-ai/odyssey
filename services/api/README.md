@@ -85,18 +85,51 @@ product-scoped deployment, every `<ODYSSEY_API_JOURNEYS_DIR>/<product_slug>/metr
 
 ## Auth
 
-Optional single shared bearer token, mirroring `services/collector`'s
-`--api-key` mode: set `ODYSSEY_API_AUTH_KEY` (or pass `--api-key` to
-`odyssey api serve`) and every route must send
-`Authorization: Bearer <key>`. Leave it unset and the API stays open, same
-as before this existed. `GET /health` is always open, even with a key
-configured, so load balancers/monitoring can hit it without credentials.
+Two kinds of key, both sent as `Authorization: Bearer <key>`:
+
+- **Admin key** — `ODYSSEY_API_AUTH_KEY` (or `--api-key` on
+  `odyssey api serve`). Sees every product and the registries (datasets,
+  models, eval runs, exports).
+- **Product read keys** — one per reviewer, stored hashed (sha256) in the
+  index database's `read_keys` table, prefix `odr_`. A read key sees only its
+  own product's journeys, reports, facets and exports; another product's
+  journey (and any journey in the flat, product-less layout) answers 404, and
+  the registries answer 403.
+
+```bash
+odyssey api read-key create --product acme --name priya   # prints the key once
+odyssey api read-key list [--product acme]
+odyssey api read-key revoke 3
+```
+
+With no admin key and no active read key the API stays open, as before
+(`GET /auth/whoami` then answers `{"mode": "open"}`, and the dashboard shows
+a warning banner). Creating the first read key closes it. `GET /health` is
+always open so load balancers can hit it without credentials.
+
 Deliberately not named `ODYSSEY_API_KEY` — `packages/odyssey-core`'s
 `HttpSink` already uses that name for an unrelated, client-side setting;
 see `docs/environment-variables.md`'s "Naming collision to know about".
 The `--api-key` CLI flag is visible to any local user via `ps aux` or
 `/proc/<pid>/cmdline` — prefer the `ODYSSEY_API_AUTH_KEY` env var for
 production and reserve the flag for local development only.
+
+## Curation endpoints
+
+| Route | What it returns |
+|---|---|
+| `GET /auth/whoami` | who the key is: `open`, `admin`, or `product` + slug |
+| `GET /journeys` | filters `product`, `date_from`/`date_to`, `framework`, `provider`, `model`, `data_source`, `complete`, `has_signals`, `trainable`, `has_voice`, `q`; `sort` (`date`, `messages`, `tokens`, `trainable`, `signals`, `latency`, `reward`) and `order` |
+| `GET /journeys/facets` | each filter's values with counts, for dropdowns |
+| `GET /journeys/export?format=csv\|jsonl\|sft\|dpo\|trajectory` | the filtered list as a download (cap 5000 journeys); `X-Odyssey-Export-Manifest` records the filter, count and whether it was truncated |
+| `GET /journeys/{id}` | the conversation: messages with per-turn trainability and its reason, signals, voice events, reward, token totals, completeness diagnostics |
+| `GET /journeys/{id}/events` | the raw stored events |
+| `GET /journeys/{id}/preview?format=sft\|dpo\|trajectory` | the rows an export would write for this journey |
+| `GET /reports/overview` | the metric registry (`odyssey_schemas.metrics`): each KPI with its unit and a `state` of `complete`, `partial` (a lower bound — some turns reported no usage) or `no_data` |
+| `GET /reports/trainability`, `GET /reports/tokens` | yield funnel, label reasons, incomplete causes, and token totals by date, model, framework and product |
+
+Every report takes the same filters as `GET /journeys`. A ratio over nothing
+is `null` with `state: "no_data"`, never `0`.
 
 ## Tests
 

@@ -12,7 +12,7 @@ from odyssey_schemas import (
 )
 from pydantic import ValidationError
 
-from odyssey_api.deps import get_index_dep
+from odyssey_api.deps import Principal, get_index_dep, get_principal
 from odyssey_api.domain import metrics as domain
 from odyssey_api.index.manager import IndexHandle
 from odyssey_api.pagination import paginate
@@ -26,6 +26,7 @@ def list_metrics(
     cursor: Optional[str] = None,
     limit: Optional[int] = None,
     index: IndexHandle = Depends(get_index_dep),
+    principal: Principal = Depends(get_principal),
 ) -> MetricsPageOut:
     """A snapshot missing `MetricsSnapshotOut`'s required fields (older
     probe payloads predate ``ts``/``os`` being sent on every snapshot) is
@@ -36,8 +37,10 @@ def list_metrics(
     (see `odyssey_api.index`), same filter `/journeys` supports.
     ``?cursor=``/``?limit=`` paginate the result — see
     `odyssey_api.pagination.paginate`."""
+    visible, product = principal.scope(product)
     all_snapshots = []
-    for m in domain.list_metrics_indexed(index, product):
+    rows = domain.list_metrics_indexed(index, product) if visible else []
+    for m in rows:
         try:
             all_snapshots.append(MetricsSnapshotOut(**m))
         except ValidationError:
@@ -49,12 +52,29 @@ def list_metrics(
 
 
 @router.get("/counts", response_model=CountsOut)
-def metrics_counts(index: IndexHandle = Depends(get_index_dep)) -> CountsOut:
+def metrics_counts(
+    index: IndexHandle = Depends(get_index_dep),
+    principal: Principal = Depends(get_principal),
+) -> CountsOut:
+    where, params = (
+        ("", ())
+        if principal.is_admin
+        else (
+            " WHERE product_slug = ?",
+            (principal.product_slug,),
+        )
+    )
     by_product = index.query(
-        "SELECT product_slug, COUNT(*) AS count FROM metrics_snapshots GROUP BY product_slug"
+        "SELECT product_slug, COUNT(*) AS count FROM metrics_snapshots"
+        + where
+        + " GROUP BY product_slug",
+        params,
     )
     by_project = index.query(
-        "SELECT product_slug, project, COUNT(*) AS count FROM metrics_snapshots GROUP BY product_slug, project"
+        "SELECT product_slug, project, COUNT(*) AS count FROM metrics_snapshots"
+        + where
+        + " GROUP BY product_slug, project",
+        params,
     )
     return CountsOut(
         by_product=[ProductCountOut(**dict(r)) for r in by_product],

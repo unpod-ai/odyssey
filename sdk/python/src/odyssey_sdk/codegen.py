@@ -31,6 +31,11 @@ _BANNER = (
 )
 
 
+# Set (via FastAPI's ``openapi_extra``) on a route that returns a file rather
+# than a JSON model. Both SDK generators skip it.
+DOWNLOAD_EXTENSION = "x-odyssey-download"
+
+
 class UnsupportedOperationError(NotImplementedError):
     pass
 
@@ -61,7 +66,7 @@ def _optional_query_pytype(schema: Dict[str, Any]) -> Optional[str]:
     """``str``/``int`` for an optional scalar of that JSON type, else
     ``None`` — the generator raises rather than guessing on anything else
     (see module docstring)."""
-    json_to_py = {"string": "str", "integer": "int"}
+    json_to_py = {"string": "str", "integer": "int", "boolean": "bool"}
     if schema.get("type") in json_to_py:
         return json_to_py[schema["type"]]
     any_of = schema.get("anyOf")
@@ -96,6 +101,10 @@ def _operations_by_resource(openapi: Dict[str, Any]) -> Dict[str, List[Operation
                 f"{path}: only a single GET operation per path is supported, got {list(methods)}"
             )
         op = methods["get"]
+        if op.get(DOWNLOAD_EXTENSION):
+            # A file download (CSV/JSONL), not a JSON resource: no model to
+            # decode it into. Callers fetch it over plain HTTP.
+            continue
         path_params = [
             p["name"] for p in op.get("parameters", []) if p.get("in") == "path"
         ]
@@ -115,9 +124,10 @@ def _operations_by_resource(openapi: Dict[str, Any]) -> Dict[str, List[Operation
         model, is_list = _model_ref(schema)
 
         resource = segments[0]
-        if path_params:
+        if path_params and segments[-1].startswith("{"):
             method_name = "get"
         elif len(segments) > 1:
+            # also `/journeys/{journey_id}/events` -> `events(journey_id)`
             # e.g. `/journeys/counts` -> `counts()`, distinct from the
             # resource-root `/journeys` -> `list()` on the same class.
             method_name = segments[-1]

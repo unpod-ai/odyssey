@@ -59,12 +59,14 @@ describe("codegen", () => {
   test("renderAll produces one module per resource", () => {
     const { resources } = renderAll(loadOpenapi());
     expect(Object.keys(resources).sort()).toEqual([
+      "auth",
       "datasets",
       "exports",
       "journeys",
       "metrics",
       "models",
       "products",
+      "reports",
       "runs",
     ]);
     expect(resources.journeys).toContain("class JourneysResource");

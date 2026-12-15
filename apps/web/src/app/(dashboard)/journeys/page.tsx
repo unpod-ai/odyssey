@@ -1,141 +1,206 @@
 import Link from "next/link";
-import { apiClient } from "@/lib/api";
-import { DataTable } from "@/components/DataTable";
+import type { FacetsOut, JourneySummaryOut } from "@odyssey/sdk";
 import { PageHeader } from "@/components/PageHeader";
 import { Badge } from "@/components/Badge";
-import { TableFilters } from "@/components/TableFilters";
-import { DateCounts } from "@/components/DateCounts";
 import { Pagination } from "@/components/Pagination";
-import { formatMs } from "@/lib/format";
-import type { JourneySummaryOut, ProductOut } from "@odyssey/sdk";
+import { JourneyFilterBar } from "@/components/journeys/JourneyFilterBar";
+import { ExportMenu } from "@/components/journeys/ExportMenu";
+import { TrainableBar } from "@/components/journeys/TrainableBar";
+import { sessionClient } from "@/lib/session";
+import { formatCompact, formatMs } from "@/lib/format";
+import {
+  activeLens,
+  LENSES,
+  lensHref,
+  listHref,
+  parseFilters,
+  parseSort,
+  type SortKey,
+  toApiOptions,
+} from "@/lib/journeyQuery";
 
-const PAGE_SIZE = 25;
+const PAGE_SIZE = 50;
 
-const providersOf = (j: JourneySummaryOut) => j.provenance?.providers ?? [];
+type Col = { label: string; sort?: SortKey; className?: string };
 
-export default async function JourneysPage({
-  searchParams,
-}: PageProps<"/journeys">) {
-  const { product, date, cursor } = await searchParams;
-  const productFilter = typeof product === "string" ? product : "";
-  const dateFilter = typeof date === "string" ? date : "";
-  const cursorParam = typeof cursor === "string" ? cursor : undefined;
+const COLUMNS: Col[] = [
+  { label: "Journey", sort: "date" },
+  { label: "Status" },
+  { label: "Turns", sort: "messages", className: "num" },
+  { label: "Trainable", sort: "trainable" },
+  { label: "Signals", sort: "signals", className: "num" },
+  { label: "Tokens", sort: "tokens", className: "num" },
+  { label: "Served by" },
+  { label: "Latency", sort: "latency", className: "num" },
+];
+
+function StatusCell({ j }: { j: JourneySummaryOut }) {
+  if (j.complete) {
+    return <Badge variant="success">complete</Badge>;
+  }
+  return (
+    <Badge variant="danger" title={j.incomplete_reason ?? undefined}>
+      incomplete
+    </Badge>
+  );
+}
+
+export default async function JourneysPage({ searchParams }: PageProps<"/journeys">) {
+  const sp = await searchParams;
+  const filters = parseFilters(sp);
+  const sort = parseSort(sp);
+  const cursor = typeof sp.cursor === "string" ? sp.cursor : undefined;
+  const lens = activeLens(filters);
 
   let journeys: JourneySummaryOut[] = [];
   let total = 0;
   let hasMore = false;
   let nextCursor: string | null | undefined = null;
-  let dateCounts: { date: string; count: number }[] = [];
-  let products: ProductOut[] = [];
+  let facets: FacetsOut | null = null;
   let error: string | null = null;
-  let effectiveDate = dateFilter;
   try {
-    const client = apiClient();
-    // Counts (and thus the latest date) must be known before the actual
-    // list query -- when no ?date= is given, this page defaults to the
-    // latest date rather than mixing every date together.
-    const [counts, productList] = await Promise.all([
-      client.journeys.counts(),
-      client.products.list(),
+    const client = await sessionClient();
+    const [page, f] = await Promise.all([
+      client.journeys.list({
+        ...(toApiOptions(filters) as Parameters<typeof client.journeys.list>[0]),
+        sort: sort.sort,
+        order: sort.order,
+        cursor,
+        limit: PAGE_SIZE,
+      }),
+      client.journeys.facets(),
     ]);
-    dateCounts = (counts.by_date ?? [])
-      .map(({ date, count }) => ({ date, count }))
-      .sort((a, b) => b.date.localeCompare(a.date));
-    products = productList;
-    effectiveDate = dateFilter || dateCounts[0]?.date || "";
-
-    const page = await client.journeys.list({
-      product: productFilter || undefined,
-      date: effectiveDate || undefined,
-      cursor: cursorParam,
-      limit: PAGE_SIZE,
-    });
     journeys = page.items;
     total = page.total;
     hasMore = page.has_more;
     nextCursor = page.next_cursor;
+    facets = f;
   } catch (err) {
     error = (err as Error).message;
   }
 
-  if (error) {
-    return (
-      <div>
-        <PageHeader title="Journeys" description="Ingested agent journeys and their steps." />
-        <p className="error">Failed to load journeys: {error}</p>
-      </div>
-    );
-  }
+  // One product in view (a filter, or a product-scoped key): the chip
+  // would repeat the same name on every row.
+  const showProduct = !filters.product && (facets?.product?.length ?? 0) > 1;
 
-  const hrefFor = (d: string) => {
-    const params = new URLSearchParams();
-    if (productFilter) params.set("product", productFilter);
-    if (d) params.set("date", d);
-    const query = params.toString();
-    return query ? `/journeys?${query}` : "/journeys";
-  };
+  const sortHref = (key: SortKey) =>
+    listHref(filters, {
+      sort: key,
+      order: sort.sort === key && sort.order === "desc" ? "asc" : "desc",
+    });
 
   return (
     <div>
-      <PageHeader title="Journeys" description="Ingested agent journeys and their steps." />
-      <TableFilters
-        fields={[
-          {
-            key: "product",
-            label: "Product",
-            value: productFilter,
-            options: products.map((p) => ({ value: p.slug, label: `${p.name} (${p.slug})` })),
-          },
-          {
-            key: "date",
-            label: "Date",
-            value: effectiveDate,
-            options: dateCounts.map((d) => ({ value: d.date, label: `${d.date} (${d.count})` })),
-          },
-        ]}
-      />
-      <DateCounts counts={dateCounts} activeDate={effectiveDate} hrefFor={hrefFor} />
-      <DataTable
+      <PageHeader
         title="Journeys"
-        rows={journeys}
-        keyFor={(j) => j.journey_id}
-        emptyLabel="No journeys yet."
-        columns={[
-          {
-            header: "Journey ID",
-            render: (j) => (
-              <Link href={`/journeys/${encodeURIComponent(j.journey_id)}`} className="mono">
-                {j.journey_id}
-              </Link>
-            ),
-            sortValue: (j) => j.journey_id,
-          },
-          { header: "Date", render: (j) => j.date, sortValue: (j) => j.date },
-          {
-            header: "Complete",
-            render: (j) => <Badge variant={j.complete ? "success" : "neutral"}>{j.complete ? "yes" : "no"}</Badge>,
-            sortValue: (j) => (j.complete ? 1 : 0),
-          },
-          {
-            // Schema 2.1. A journey recorded before it, or by an integration
-            // that cannot name its provider, shows the same dash as any other
-            // unset value rather than an empty cell.
-            header: "Provider",
-            render: (j) => providersOf(j).join(", ") || "—",
-            sortValue: (j) => providersOf(j).join(", "),
-          },
-          {
-            header: "Avg latency",
-            render: (j) => formatMs(j.provenance?.avg_latency_ms),
-            sortValue: (j) => j.provenance?.avg_latency_ms ?? -1,
-          },
-          {
-            header: "Avg TTFT",
-            render: (j) => formatMs(j.provenance?.avg_ttft_ms),
-            sortValue: (j) => j.provenance?.avg_ttft_ms ?? -1,
-          },
-        ]}
+        description="Every captured conversation. Filter to the slice you want, open one to read it, export the rest."
       />
+      <div className="toolbar">
+        <nav className="lens-tabs" aria-label="Views">
+          {LENSES.map((l) => (
+            <Link
+              key={l.key}
+              href={lensHref(filters, sort, l.key)}
+              className={`lens-tab${lens === l.key ? " active" : ""}`}
+              title={l.hint}
+              aria-current={lens === l.key ? "page" : undefined}
+            >
+              {l.label}
+            </Link>
+          ))}
+        </nav>
+        <ExportMenu filters={filters} sort={sort} total={total} />
+      </div>
+      <JourneyFilterBar filters={filters} sort={sort} facets={facets} />
+
+      {error ? <p className="error">Failed to load journeys: {error}</p> : null}
+      {!error && journeys.length === 0 ? (
+        <div className="card empty-state">
+          <p className="empty-state-title">No journeys match this view</p>
+          <p className="muted">
+            {Object.keys(filters).length ? (
+              <Link href="/journeys" className="link-subtle">
+                Clear the filters
+              </Link>
+            ) : (
+              "Instrument an app with odyssey.init() and run a conversation."
+            )}
+          </p>
+        </div>
+      ) : null}
+      {journeys.length ? (
+        <div className="card table-card">
+          <div className="table-scroll">
+            <table className="journey-table">
+              <thead>
+                <tr>
+                  {COLUMNS.map((c) => (
+                    <th key={c.label} className={c.className}>
+                      {c.sort ? (
+                        <Link
+                          href={sortHref(c.sort)}
+                          className={`th-link${sort.sort === c.sort ? " active" : ""}`}
+                        >
+                          {c.label}
+                          {sort.sort === c.sort ? (sort.order === "desc" ? " ↓" : " ↑") : ""}
+                        </Link>
+                      ) : (
+                        c.label
+                      )}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {journeys.map((j) => {
+                  const href = `/journeys/${encodeURIComponent(j.journey_id)}`;
+                  const tokens = (j.input_tokens ?? 0) + (j.output_tokens ?? 0);
+                  return (
+                    <tr key={j.journey_id}>
+                      <td>
+                        <Link href={href} className="journey-id mono">
+                          {j.journey_id}
+                        </Link>
+                        <div className="cell-sub">
+                          {j.date}
+                          {j.product_slug && showProduct ? <span className="chip">{j.product_slug}</span> : null}
+                          {j.has_voice ? <span className="chip chip-accent">voice</span> : null}
+                          {j.data_source && j.data_source !== "production" ? (
+                            <span className="chip">{j.data_source}</span>
+                          ) : null}
+                        </div>
+                      </td>
+                      <td>
+                        <StatusCell j={j} />
+                      </td>
+                      <td className="num">{j.num_messages ?? "—"}</td>
+                      <td>
+                        <TrainableBar
+                          trainable={j.trainable_steps ?? 0}
+                          superseded={j.superseded_steps ?? 0}
+                          excluded={j.not_trainable_steps ?? 0}
+                        />
+                      </td>
+                      <td className="num">
+                        {j.num_signals ?? 0}
+                        {j.dpo_pairs ? <div className="cell-sub">{j.dpo_pairs} DPO</div> : null}
+                      </td>
+                      <td className="num">{tokens ? formatCompact(tokens) : <span className="muted">—</span>}</td>
+                      <td className="served">
+                        <div>{j.provenance?.providers?.join(", ") || "—"}</div>
+                        <div className="cell-sub" title={[j.provenance?.framework, ...(j.models ?? [])].filter(Boolean).join(" · ")}>
+                          {[j.provenance?.framework, ...(j.models ?? [])].filter(Boolean).join(" · ")}
+                        </div>
+                      </td>
+                      <td className="num">{formatMs(j.provenance?.avg_latency_ms)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : null}
       <Pagination total={total} shown={journeys.length} hasMore={hasMore} nextCursor={nextCursor} />
     </div>
   );

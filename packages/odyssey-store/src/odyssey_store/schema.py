@@ -49,12 +49,45 @@ SCHEMA_STATEMENTS: list[str] = [
         providers         TEXT,
         avg_latency_ms    REAL,
         avg_ttft_ms       REAL,
+        data_source         TEXT,
+        models              TEXT,
+        num_messages        INTEGER,
+        num_signals         INTEGER,
+        has_voice           INTEGER,
+        trainable_steps     INTEGER,
+        superseded_steps    INTEGER,
+        not_trainable_steps INTEGER,
+        step_reasons        TEXT,
+        input_tokens        INTEGER,
+        output_tokens       INTEGER,
+        cache_read_tokens   INTEGER,
+        reasoning_tokens    INTEGER,
+        trainable_output_tokens INTEGER,
+        metered_turns       INTEGER,
+        assistant_turns     INTEGER,
+        dpo_pairs           INTEGER,
+        tokens_by_model     TEXT,
         source_path       TEXT NOT NULL,
         source_mtime_ns   INTEGER NOT NULL,
         indexed_at        TEXT NOT NULL
     )
     """,
     "CREATE INDEX IF NOT EXISTS ix_journeys_product_date ON journeys(product_slug, date)",
+    # Read keys for services/api: one per product reviewer or integration,
+    # hashed exactly like an ingest key (`odyssey_store.auth.hash_api_key`) but
+    # kept apart from them -- an ingest key ships inside the instrumented app,
+    # and must never be able to read the conversations it writes.
+    """
+    CREATE TABLE IF NOT EXISTS read_keys (
+        id            INTEGER PRIMARY KEY,
+        product_slug  TEXT NOT NULL,
+        name          TEXT NOT NULL,
+        key_hash      TEXT NOT NULL,
+        revoked       INTEGER NOT NULL DEFAULT 0,
+        created_at    TEXT NOT NULL
+    )
+    """,
+    "CREATE UNIQUE INDEX IF NOT EXISTS ix_read_keys_key_hash ON read_keys(key_hash)",
     "CREATE INDEX IF NOT EXISTS ix_journeys_product_project ON journeys(product_slug, project)",
     """
     CREATE TABLE IF NOT EXISTS metrics_snapshots (
@@ -102,4 +135,23 @@ ADDED_COLUMNS: list[tuple[str, str, str]] = [
     ("journeys", "providers", "TEXT"),
     ("journeys", "avg_latency_ms", "REAL"),
     ("journeys", "avg_ttft_ms", "REAL"),
+    # Curation UI, phase 1: filters, trainability yield and token reports.
+    ("journeys", "data_source", "TEXT"),
+    ("journeys", "models", "TEXT"),
+    ("journeys", "num_messages", "INTEGER"),
+    ("journeys", "num_signals", "INTEGER"),
+    ("journeys", "has_voice", "INTEGER"),
+    ("journeys", "trainable_steps", "INTEGER"),
+    ("journeys", "superseded_steps", "INTEGER"),
+    ("journeys", "not_trainable_steps", "INTEGER"),
+    ("journeys", "step_reasons", "TEXT"),
+    ("journeys", "input_tokens", "INTEGER"),
+    ("journeys", "output_tokens", "INTEGER"),
+    ("journeys", "cache_read_tokens", "INTEGER"),
+    ("journeys", "reasoning_tokens", "INTEGER"),
+    ("journeys", "trainable_output_tokens", "INTEGER"),
+    ("journeys", "metered_turns", "INTEGER"),
+    ("journeys", "assistant_turns", "INTEGER"),
+    ("journeys", "dpo_pairs", "INTEGER"),
+    ("journeys", "tokens_by_model", "TEXT"),
 ]

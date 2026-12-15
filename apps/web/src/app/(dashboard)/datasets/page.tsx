@@ -1,4 +1,4 @@
-import { apiClient } from "@/lib/api";
+import { sessionClient } from "@/lib/session";
 import { DataTable } from "@/components/DataTable";
 import { PageHeader } from "@/components/PageHeader";
 import type { DatasetOut } from "@odyssey/sdk";
@@ -7,7 +7,7 @@ export default async function DatasetsPage() {
   let datasets: DatasetOut[] = [];
   let error: string | null = null;
   try {
-    datasets = await apiClient().datasets.list();
+    datasets = await (await sessionClient()).datasets.list();
   } catch (err) {
     error = (err as Error).message;
   }

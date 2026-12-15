@@ -9,13 +9,16 @@ from urllib.parse import urlencode
 
 from odyssey_schemas import (
     CountsOut,
+    FacetsOut,
     JourneyDetailOut,
+    JourneyEventsOut,
     JourneyPageOut,
+    JourneyPreviewOut,
 )
 
 
 class JourneysResource:
-    """Generated from `/journeys`, `/journeys/counts`, `/journeys/{journey_id}`."""
+    """Generated from `/journeys`, `/journeys/counts`, `/journeys/facets`, `/journeys/{journey_id}`, `/journeys/{journey_id}/events`, `/journeys/{journey_id}/preview`."""
 
     def __init__(self, transport) -> None:
         self._transport = transport
@@ -23,12 +26,25 @@ class JourneysResource:
     def list(
         self,
         *,
-        product: Optional[str] = None,
-        date: Optional[str] = None,
+        sort: Optional[str] = None,
+        order: Optional[str] = None,
         cursor: Optional[str] = None,
         limit: Optional[int] = None,
+        product: Optional[str] = None,
+        date: Optional[str] = None,
+        date_from: Optional[str] = None,
+        date_to: Optional[str] = None,
+        complete: Optional[bool] = None,
+        framework: Optional[str] = None,
+        provider: Optional[str] = None,
+        model: Optional[str] = None,
+        data_source: Optional[str] = None,
+        has_signals: Optional[bool] = None,
+        trainable: Optional[bool] = None,
+        has_voice: Optional[bool] = None,
+        q: Optional[str] = None,
     ) -> JourneyPageOut:
-        params = {"product": product, "date": date, "cursor": cursor, "limit": limit}
+        params = {"sort": sort, "order": order, "cursor": cursor, "limit": limit, "product": product, "date": date, "date_from": date_from, "date_to": date_to, "complete": complete, "framework": framework, "provider": provider, "model": model, "data_source": data_source, "has_signals": has_signals, "trainable": trainable, "has_voice": has_voice, "q": q}
         params = {k: v for k, v in params.items() if v is not None}
         query = ("?" + urlencode(params)) if params else ""
         data = self._transport.get(f"/journeys{query}")
@@ -38,6 +54,23 @@ class JourneysResource:
         data = self._transport.get("/journeys/counts")
         return CountsOut.model_validate(data)
 
+    def facets(self) -> FacetsOut:
+        data = self._transport.get("/journeys/facets")
+        return FacetsOut.model_validate(data)
+
     def get(self, journey_id: str) -> JourneyDetailOut:
         data = self._transport.get(f"/journeys/{journey_id}")
         return JourneyDetailOut.model_validate(data)
+
+    def events(self, journey_id: str) -> JourneyEventsOut:
+        data = self._transport.get(f"/journeys/{journey_id}/events")
+        return JourneyEventsOut.model_validate(data)
+
+    def preview(
+        self, journey_id: str, *, format: Optional[str] = None
+    ) -> JourneyPreviewOut:
+        params = {"format": format}
+        params = {k: v for k, v in params.items() if v is not None}
+        query = ("?" + urlencode(params)) if params else ""
+        data = self._transport.get(f"/journeys/{journey_id}/preview{query}")
+        return JourneyPreviewOut.model_validate(data)

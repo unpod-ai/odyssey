@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { apiClient } from "@/lib/api";
+import { sessionClient } from "@/lib/session";
 import { collectAll } from "@/lib/pagination";
 import { DataTable } from "@/components/DataTable";
 import { PageHeader } from "@/components/PageHeader";
@@ -11,7 +11,7 @@ export default async function ProductsPage() {
   let projectCounts: Record<string, number> = {};
   let error: string | null = null;
   try {
-    const client = apiClient();
+    const client = await sessionClient();
     products = await client.products.list();
     const counts = await Promise.all(
       products.map(async (p) => {

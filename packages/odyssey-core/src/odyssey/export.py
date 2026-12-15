@@ -147,6 +147,22 @@ def _diagnostics(result: FoldResult, schema_version: str) -> Dict[str, Any]:
     return diag
 
 
+def trajectory_row(
+    result: FoldResult, *, schema_version: str = SCHEMA_VERSION
+) -> Dict[str, Any]:
+    """One journey as the Trajectory row :func:`save` would write for it.
+
+    Last step only, with diagnostics — the same row shape a reader of a saved
+    Trajectory file gets, for a caller (the read API's preview and export)
+    that wants one journey's row without writing a file.
+    """
+    return journey_to_dict(
+        result.journey,
+        diagnostics=_diagnostics(result, schema_version),
+        last_step_only=True,
+    )
+
+
 def voice_provenance(result: FoldResult) -> Optional[Dict[str, Any]]:
     """Per-stage provider name and latency stats from one journey's voice events.
 
@@ -170,7 +186,9 @@ def voice_provenance(result: FoldResult) -> Optional[Dict[str, Any]]:
         stage = meta.get("stage")
         if not stage:
             continue
-        bucket = by_stage.setdefault(stage, {"label": meta.get("label"), "latencies_ms": []})
+        bucket = by_stage.setdefault(
+            stage, {"label": meta.get("label"), "latencies_ms": []}
+        )
         if ev.latency_ms is not None:
             bucket["latencies_ms"].append(ev.latency_ms)
 
@@ -229,7 +247,9 @@ def _enrich_llm_provenance(
             if isinstance(val, (int, float)):
                 usage_totals[key] = usage_totals.get(key, 0) + val
     if providers:
-        entry["gateway"] = sorted(providers)[0] if len(providers) == 1 else sorted(providers)
+        entry["gateway"] = (
+            sorted(providers)[0] if len(providers) == 1 else sorted(providers)
+        )
     if usage_totals:
         entry["token_usage_total"] = usage_totals
 
